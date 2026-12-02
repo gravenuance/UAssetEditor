@@ -299,7 +299,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     /// </summary>
     public bool IsIdle => !IsBusy;
 
-    /// <summary>True only while a Search/Preview/Apply is actually in flight (i.e. <see cref="_cts"/> is live) - drives the Cancel buttons' visibility, so Cancel doesn't sit around offering to stop something that isn't cancelable (like loading a source, which doesn't use <see cref="_cts"/> at all).</summary>
+    /// <summary>True only while a Search/Preview/Apply or a results refresh (after a revert or settings reload) is actually in flight (i.e. <see cref="_cts"/> is live) - drives the Cancel buttons' visibility, so Cancel doesn't sit around offering to stop something that isn't cancelable (like loading a source, which doesn't use <see cref="_cts"/> at all).</summary>
     [NotifyPropertyChangedFor(nameof(IsNotCancelable))]
     [ObservableProperty] private bool _isCancelable;
 
