@@ -20,7 +20,7 @@ public static class OpenContentRefresh
     /// <summary>
     /// Opens each asset once, off the UI thread, and lists the rows of its entries. An asset that cannot be opened or listed
     /// is a <see cref="ScopeFailure"/>, not an exception, so the other assets' rows still show. Cancellation is checked between
-    /// assets and thrown.
+    /// assets and thrown; <see cref="RunAsync"/> turns it into a notice.
     /// </summary>
     public static async Task<LoadedScopes> LoadAsync(
         AssetWorkspace workspace, IReadOnlyList<OpenedScope> scopes, ILogger logger,

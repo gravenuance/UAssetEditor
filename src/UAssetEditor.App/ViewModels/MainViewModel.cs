@@ -540,17 +540,10 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         var ownsCancel = _cts == null;
         var cts = _cts ??= new CancellationTokenSource();
         IsCancelable = true;
-        ProgressCompleted = 0;
-        ProgressTotal = 0;
-        var progress = new Progress<SearchProgress>(p =>
-        {
-            ProgressCompleted = p.Completed;
-            ProgressTotal = p.Total;
-        });
 
         try
         {
-            var content = await OpenContentRefresh.RunAsync(workspace, _lastSearchQuery, _lastOpenedExports, Logger, progress, cts.Token);
+            var content = await OpenContentRefresh.RunAsync(workspace, _lastSearchQuery, _lastOpenedExports, Logger, NewSearchProgress(), cts.Token);
             SearchResults.Clear();
             foreach (var result in content.Results)
                 SearchResults.Add(new SearchResultRow(result, workspace, OnResultRowDirty));
@@ -565,6 +558,18 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
                 _cts = null;
             }
         }
+    }
+
+    /// <summary>Resets the status-bar progress and returns a reporter that drives it, for a search or a results refresh.</summary>
+    private Progress<SearchProgress> NewSearchProgress()
+    {
+        ProgressCompleted = 0;
+        ProgressTotal = 0;
+        return new Progress<SearchProgress>(p =>
+        {
+            ProgressCompleted = p.Completed;
+            ProgressTotal = p.Total;
+        });
     }
 
     /// <summary>Finds every currently-materialized Asset node whose path is in <paramref name="assetPaths"/>, anywhere in the tree - however deeply "compact folders" (see <see cref="AssetTreeItemViewModel"/>'s ctor) nested it.</summary>
@@ -1773,11 +1778,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         StatusMessage = "Searching...";
         _cts = new CancellationTokenSource();
         IsCancelable = true;
-        var progress = new Progress<SearchProgress>(p =>
-        {
-            ProgressCompleted = p.Completed;
-            ProgressTotal = p.Total;
-        });
+        var progress = NewSearchProgress();
 
         try
         {
