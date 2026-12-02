@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-02
+
 ### Added
 - `UAssetEditor.Mcp`, a local MCP server (stdio, single-file `win-x64` publish) over Core for agents: read tools (`list_exports`, `list_imports`, `get_tree`, `dump_export`, `search_assets`, `preview_edit`, `preview_ruleset`, `pak_info`, `pak_list`, `iostore_list`, `usmap_list`, `game_log_summary`) and write tools (`edit_asset`, `apply_ruleset`, `unpack_pak`, `pack`, `to_legacy`, `repack`, `usmap_add`). Outputs are capped and say when truncated, long operations report progress and cancel, paths must be absolute and local, and nothing replaces an existing file without `overwrite`/`save`. See the README.
 - `UASSETEDITOR_CACHE_DIR` moves the app's logs and the native tools it extracts (retoc, the pak worker) to a folder of your choice; without it they stay under `%LOCALAPPDATA%\UAssetEditor` (`$XDG_CACHE_HOME/UAssetEditor` on Linux).
@@ -21,6 +23,7 @@ All notable changes to this project are documented here.
 - `to-legacy` (and **Convert IoStore to Legacy**, **Convert selected**) with the default `--layer modded` writes only the `.ubulk`/`.uptnl` files the container ships. A mod that replaces a mesh or texture without its bulk data used to get the base game's bulk file too, which repacking would then add to the mod. A `.pak` output can't be pruned and warns instead.
 - A save with a backup (`--backup`, the app's backup option, the MCP tools) keeps two sets: `<file>.bak` is the package as it was before the latest save, and `<file>.orig.bak` (for the `.uasset` and the `.uexp`) the package as it was before its first save, written once and never replaced. Staging copies now get a name of their own, so two saves of one file cannot overwrite each other's copy, and `uacli` warns when a backup could not be put in place instead of saying nothing.
 - `uacli` now refuses what the MCP tools refuse. `unpack`, `pack`, `repack` and `to-legacy` no longer replace existing files (a `.ucas` or companion `.pak` of a container, or a folder that already holds files) unless `--overwrite` is passed. `repack` refuses to write over its own source, `to-legacy` refuses a `.pak` output that is one of the container's own files, and it refuses `--layer` or `--paks` together with `--no-paks-resolve`. `script --save` saves nothing when an op was skipped and exits 1. `batch` and `repack` refuse a rule set with no rules. `to-legacy`'s stdout lines now read as the MCP tool's log does (`-- Converted to <output>`, `-- Resolved imports via ...`).
+- In the app, the results refresh after a revert, an Apply or a settings reload shows progress and can be canceled. Canceling it clears the results grid and says so; the revert, Apply or reload itself stands.
 - The warning for a game with no usmap given or stored now reads the same in `uacli` and the MCP tools, each naming its own way to pass one. The MCP `edit_asset` result names where the backups went.
 
 ### Security
@@ -44,6 +47,7 @@ All notable changes to this project are documented here.
 - A failed or cancelled IoStore pack (`uacli pack` to a `.utoc`, the MCP `pack` tool, the app's **Pack Folder** and repack to IoStore) could leave a partial `.utoc`/`.ucas` and lose the container it was to replace. The container is now built in a `.<name>.<id>.partial` folder beside the output and moved into place only once retoc succeeds. A container file that is a hard link to a file in the source folder is now replaced instead of refused, since the source file is no longer written through it.
 - A host that crashed or was killed (the app, `uacli`, the MCP server) left its `UAssetEditor.PakWorker` processes and any running retoc behind. Both now join a kill-on-close job object, so Windows ends them with their host.
 - The app's **Convert IoStore to Legacy** let a `.pak` output be one of the container's own files (its `.utoc`, `.ucas` or companion `.pak`), which retoc reads while it writes. It is now refused, by any name or hard link that reaches the file, as `uacli` and MCP already did.
+- A to-legacy output that is an existing folder named like a `.pak` (`Mod.pak`) is now refused in the app as well as in `uacli` and MCP; the app tried to write the `.pak` over the folder and failed with an access error. All front ends now ask one check in Core whether an output is a `.pak`.
 
 ### Removed
 - The vendored `oo2core_9_win64.dll`: Oodle is proprietary, so the repository and releases no longer carry it (`THIRD_PARTY_NOTICES.md`, `docs/adr/0001-oodle-from-the-game-install.md`). It has been in the repository's public history since 84e788b (2026-09-16), and removing it from the tree does not remove it from old commits.
@@ -264,7 +268,8 @@ All notable changes to this project are documented here.
 - Test suite migrated from xUnit v2 + VSTest to xUnit v3 on Microsoft.Testing.Platform.
 - Release builds now treat warnings as errors.
 
-[Unreleased]: https://github.com/gravenuance/UAssetEditor/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/gravenuance/UAssetEditor/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/gravenuance/UAssetEditor/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/gravenuance/UAssetEditor/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/gravenuance/UAssetEditor/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/gravenuance/UAssetEditor/compare/v1.8.0...v1.9.0

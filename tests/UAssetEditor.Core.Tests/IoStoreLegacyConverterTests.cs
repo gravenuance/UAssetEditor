@@ -49,6 +49,33 @@ public sealed class IoStoreLegacyConverterTests : IDisposable
         Assert.Equal("x", await File.ReadAllTextAsync(Path.Combine(_output, "Mod_P" + own), TestContext.Current.CancellationToken));
     }
 
+    // retoc takes the extension alone for a .pak and would fail creating a file over the folder, so Core refuses it up front.
+    [Theory]
+    [InlineData("Out.pak")]
+    [InlineData("OUT.PAK")]
+    public async Task ConvertAsync_RefusesAFolderNamedLikeAPak_BeforeStartingRetoc(string folderName)
+    {
+        Write("Mod_P.utoc");
+        var folder = Path.Combine(_output, folderName);
+        Directory.CreateDirectory(folder);
+
+        var refused = await Assert.ThrowsAsync<ArgumentException>(() => IoStoreLegacyConverter.ConvertAsync(
+            Path.Combine(_output, "Mod_P.utoc"), folder, RetocLayer.Modded, [], aesKey: null, paksFolder: null, TestContext.Current.CancellationToken));
+
+        Assert.Equal("output", refused.ParamName);
+        Assert.Contains("is a folder", refused.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Out.pak", true)]
+    [InlineData("OUT.PAK", true)]
+    [InlineData("Out", false)]
+    [InlineData("Out.pak.d", false)]
+    public void WritesPak_GoesByTheExtension(string name, bool expected)
+    {
+        Assert.Equal(expected, IoStoreLegacyConverter.WritesPak(Path.Combine(_output, name)));
+    }
+
     [Fact]
     public void RemoveBulkFilesNotShipped_DeletesBaseGameBulkOfAReplacedPackage()
     {

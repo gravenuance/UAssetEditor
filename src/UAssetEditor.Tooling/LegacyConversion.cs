@@ -27,11 +27,6 @@ internal sealed record LegacyOutcome(string Output, string? Resolved, IReadOnlyL
 /// <summary>Converts an IoStore container to legacy format through retoc, with the same checks and messages for every front end.</summary>
 internal static class LegacyConversion
 {
-    /// <summary>An output with the .pak extension is written as a pak, the same test <see cref="IoStoreLegacyConverter"/> makes;
-    /// anything else is a folder.</summary>
-    public static bool WritesPak(string output) =>
-        string.Equals(Path.GetExtension(output), ".pak", StringComparison.OrdinalIgnoreCase);
-
     /// <summary>
     /// How imports resolve, or null for the container on its own; a layer or Paks folder with <paramref name="noPaksResolve"/>
     /// is refused, since both only mean something when resolving through a Paks folder.
@@ -53,7 +48,7 @@ internal static class LegacyConversion
     {
         ArgumentNullException.ThrowIfNull(names);
         bool exists;
-        if (WritesPak(output))
+        if (IoStoreLegacyConverter.WritesPak(output))
         {
             if (Directory.Exists(output)) throw new ArgException($"{names.Output} is a folder: {output}");
             if (OutputPaths.Placed(() => IoStoreLegacyConverter.ContainerFileReachedBy(utoc, output)) is { } containerFile)
@@ -87,7 +82,7 @@ internal static class LegacyConversion
     {
         ArgumentNullException.ThrowIfNull(names);
         ArgumentNullException.ThrowIfNull(warn);
-        Directory.CreateDirectory(WritesPak(output) ? Path.GetDirectoryName(Path.GetFullPath(output))! : output);
+        Directory.CreateDirectory(IoStoreLegacyConverter.WritesPak(output) ? Path.GetDirectoryName(Path.GetFullPath(output))! : output);
 
         if (resolve == null)
         {

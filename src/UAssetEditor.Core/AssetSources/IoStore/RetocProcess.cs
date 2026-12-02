@@ -90,7 +90,7 @@ public static partial class RetocProcess
         // - so more than one batch here would silently keep only the *last* batch's entries.
         // Refuse outright rather than quietly losing data; a selection this large can still go
         // to a loose folder instead.
-        if (batches.Count > 1 && string.Equals(Path.GetExtension(output), ".pak", StringComparison.OrdinalIgnoreCase))
+        if (batches.Count > 1 && IoStoreLegacyConverter.WritesPak(output))
             throw new IoStoreConversionException(
                 $"{filters.Count} entries is too large to convert directly to one .pak (would need {batches.Count} retoc calls, each of which truncates the .pak fresh) - convert to a loose folder instead.",
                 "Selection too large for one .pak - convert to a loose folder instead.",
