@@ -31,7 +31,7 @@ public static class IoStoreLegacyConverter
         ArgumentNullException.ThrowIfNull(utocPath);
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(filters);
-        RefuseOwnFile(utocPath, output);
+        RefuseOutput(utocPath, output);
 
         using var scope = RetocLayerResolver.Resolve(utocPath, layer, paksFolder);
         if (scope.InputDirectory == utocPath)
@@ -58,7 +58,7 @@ public static class IoStoreLegacyConverter
 
         if (!prune)
             return new LegacyConversionResult(true, ownEntries.Count, [], BaseGameBulkKept: false);
-        if (IsPakOutput(output))
+        if (WritesPak(output))
             return new LegacyConversionResult(true, ownEntries.Count, [], BaseGameBulkKept: true);
         return new LegacyConversionResult(true, ownEntries.Count, RemoveBulkFilesNotShipped(output, ownEntries), BaseGameBulkKept: false);
     }
@@ -71,19 +71,27 @@ public static class IoStoreLegacyConverter
     {
         ArgumentNullException.ThrowIfNull(utocPath);
         ArgumentNullException.ThrowIfNull(output);
-        if (!IsPakOutput(output)) return null;
+        if (!WritesPak(output)) return null;
         return ((string[])[utocPath, .. RetocProcess.CompanionsOf(utocPath, writesCompanionPak: true)])
             .FirstOrDefault(own => FinalPaths.SameFile(output, own));
     }
 
-    // uacli and MCP refuse this first, under their own argument names.
-    private static void RefuseOwnFile(string utocPath, string output)
+    /// <summary>Whether retoc writes <paramref name="output"/> as a .pak, which it decides by the extension alone, not as a
+    /// loose folder. Every front end asks this one place; a folder named like a .pak is refused by <see cref="ConvertAsync"/>.</summary>
+    public static bool WritesPak(string output)
     {
+        ArgumentNullException.ThrowIfNull(output);
+        return string.Equals(Path.GetExtension(output), ".pak", StringComparison.OrdinalIgnoreCase);
+    }
+
+    // uacli and MCP refuse these first, under their own argument names.
+    private static void RefuseOutput(string utocPath, string output)
+    {
+        if (WritesPak(output) && Directory.Exists(output))
+            throw new ArgumentException($"The output is a folder, which retoc would take for a .pak and fail to write: {output}. Choose another name.", nameof(output));
         if (ContainerFileReachedBy(utocPath, output) is { } own)
             throw new ArgumentException($"The output is the container's own {Path.GetExtension(own)}, which retoc reads while it writes: {output}. Choose another path.", nameof(output));
     }
-
-    private static bool IsPakOutput(string path) => string.Equals(Path.GetExtension(path), ".pak", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Deletes each bulk file under <paramref name="outputDirectory"/> whose package is one of
