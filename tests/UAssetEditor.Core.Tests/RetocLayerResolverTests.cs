@@ -123,6 +123,25 @@ public class RetocLayerResolverTests
     }
 
     [Fact]
+    public void Resolve_Modded_LinksNoPakFile_SoAnotherContainersCompanionPakIsNeverReadWhileAPakOutputIsWritten()
+    {
+        var (workDir, paksFolder, modUtoc) = CreateFixture();
+        File.WriteAllText(Path.Combine(paksFolder, "pakchunk0-Windows.pak"), "base-pak");
+        File.WriteAllText(Path.Combine(paksFolder, "zOther_9999999_P.pak"), "other-pak");
+        File.WriteAllText(Path.ChangeExtension(modUtoc, ".pak"), "own-pak");
+        try
+        {
+            using var scope = RetocLayerResolver.Resolve(modUtoc, RetocLayer.Modded);
+
+            Assert.Empty(Directory.EnumerateFiles(scope.InputDirectory, "*.pak", SearchOption.AllDirectories));
+        }
+        finally
+        {
+            Directory.Delete(workDir, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Dispose_RemovesTheScratchDirectory()
     {
         var (workDir, _, modUtoc) = CreateFixture();
