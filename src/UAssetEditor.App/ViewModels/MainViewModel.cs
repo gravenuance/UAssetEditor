@@ -528,17 +528,43 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
         public void CancelScheduledReload() => owner._reloadDebounceTimer.Stop();
     }
 
-    /// <summary>Refills the results grid against the (just-reloaded) workspace; see <see cref="OpenContentRefresh.RunAsync"/>. Only cancellation is thrown.</summary>
+    /// <summary>
+    /// Refills the results grid against the (just-reloaded) workspace with progress and Cancel; see <see cref="OpenContentRefresh.RunAsync"/>,
+    /// which throws nothing. Shares the caller's Cancel when it has one (Apply), else owns one for its own run (revert, settings reload).
+    /// </summary>
     private async Task RefreshOpenContentAsync()
     {
         var workspace = _workspace;
         if (workspace == null) return;
 
-        var content = await OpenContentRefresh.RunAsync(workspace, _lastSearchQuery, _lastOpenedExports, Logger);
-        SearchResults.Clear();
-        foreach (var result in content.Results)
-            SearchResults.Add(new SearchResultRow(result, workspace, OnResultRowDirty));
-        SearchNotice = content.Notice;
+        var ownsCancel = _cts == null;
+        var cts = _cts ??= new CancellationTokenSource();
+        IsCancelable = true;
+        ProgressCompleted = 0;
+        ProgressTotal = 0;
+        var progress = new Progress<SearchProgress>(p =>
+        {
+            ProgressCompleted = p.Completed;
+            ProgressTotal = p.Total;
+        });
+
+        try
+        {
+            var content = await OpenContentRefresh.RunAsync(workspace, _lastSearchQuery, _lastOpenedExports, Logger, progress, cts.Token);
+            SearchResults.Clear();
+            foreach (var result in content.Results)
+                SearchResults.Add(new SearchResultRow(result, workspace, OnResultRowDirty));
+            SearchNotice = content.Notice;
+        }
+        finally
+        {
+            if (ownsCancel)
+            {
+                IsCancelable = false;
+                cts.Dispose();
+                _cts = null;
+            }
+        }
     }
 
     /// <summary>Finds every currently-materialized Asset node whose path is in <paramref name="assetPaths"/>, anywhere in the tree - however deeply "compact folders" (see <see cref="AssetTreeItemViewModel"/>'s ctor) nested it.</summary>
