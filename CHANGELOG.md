@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [1.12.0] - 2026-12-02
+
 ### Added
 - `UAssetEditor.Mcp`, a local MCP server (stdio, single-file `win-x64` publish) over Core for agents: read tools (`list_exports`, `list_imports`, `get_tree`, `dump_export`, `search_assets`, `preview_edit`, `preview_ruleset`, `pak_info`, `pak_list`, `iostore_list`, `usmap_list`, `game_log_summary`) and write tools (`edit_asset`, `apply_ruleset`, `unpack_pak`, `pack`, `to_legacy`, `repack`, `usmap_add`). Outputs are capped and say when truncated, long operations report progress and cancel, paths must be absolute and local, and nothing replaces an existing file without `overwrite`/`save`. See the README.
 - `UASSETEDITOR_CACHE_DIR` moves the app's logs and the native tools it extracts (retoc, the pak worker) to a folder of your choice; without it they stay under `%LOCALAPPDATA%\UAssetEditor` (`$XDG_CACHE_HOME/UAssetEditor` on Linux).
@@ -266,7 +268,8 @@ All notable changes to this project are documented here.
 - Test suite migrated from xUnit v2 + VSTest to xUnit v3 on Microsoft.Testing.Platform.
 - Release builds now treat warnings as errors.
 
-[Unreleased]: https://github.com/gravenuance/UAssetEditor/compare/v1.11.0...HEAD
+[Unreleased]: https://github.com/gravenuance/UAssetEditor/compare/v1.12.0...HEAD
+[1.12.0]: https://github.com/gravenuance/UAssetEditor/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/gravenuance/UAssetEditor/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/gravenuance/UAssetEditor/compare/v1.9.0...v1.10.0
 [1.9.0]: https://github.com/gravenuance/UAssetEditor/compare/v1.8.0...v1.9.0
