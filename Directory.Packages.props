@@ -19,7 +19,7 @@
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="PostSharp.Patterns.Diagnostics" Version="2026.0.19" />
     <PackageVersion Include="xunit.v3" Version="4.0.3" />
-    <PackageVersion Include="ZstdSharp.Port" Version="0.8.8" />
+    <PackageVersion Include="ZstdSharp.Port" Version="0.9.1" />
   </ItemGroup>
 
 </Project>
