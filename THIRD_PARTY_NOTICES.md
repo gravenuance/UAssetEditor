@@ -10,12 +10,12 @@ This project embeds prebuilt third-party binaries in its single-file publish out
 ## retoc
 
 - **Source**: https://github.com/gravenuance/retoc, a fork of https://github.com/trumank/retoc
-- **Vendored version**: built from commit `4c97820` on branch `feat/game-variant-marvel-rivals`
-  (the 2026-11-18 dependency pass; `cargo build --release --locked`). It adds `--game rivals` (output chunk-identical to retoc-rivals' `pack`, ported from
+- **Vendored version**: built from commit `14d415c` on branch `feat/game-variant-marvel-rivals`
+  (2026-12-03: repak 0.3.0 at gravenuance/repak 584db6a; `cargo build --release --locked`). It adds `--game rivals` (output chunk-identical to retoc-rivals' `pack`, ported from
   natimerry/repak-rivals; see below), `to-zen --compression` and `to-zen --obfuscate`, and reads the
   plaintext directory index of obfuscated containers.
 - **Vendored at**: `src/UAssetEditor.App/vendor/retoc.exe`
-  (SHA-256 `ce81e7c21bcaa166c0d7d75735628d8ef0783024838b4e35b267e3240e9307ae`)
+  (SHA-256 `6d12e59742451854dd360018d4d6493f0605f94aed67a6565a582da0d7954d19`)
 - **License**: MIT (`src/UAssetEditor.App/vendor/retoc-LICENSE.txt`)
 - **Purpose**: Converts between Unreal Engine's IoStore/Zen container format (`.utoc`/`.ucas`)
   and legacy `.pak` format. UAssetEditor shells out to it (see

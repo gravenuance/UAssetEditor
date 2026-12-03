@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+- Rebuilt the bundled retoc from `14d415c`, on repak 0.3.0 (`584db6a`). retoc's code is unchanged since `4c97820`; only its repak dependency moved.
+
 ## [1.12.0] - 2026-12-02
 
 ### Added
