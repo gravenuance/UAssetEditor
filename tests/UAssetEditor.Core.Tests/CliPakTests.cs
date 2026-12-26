@@ -1,5 +1,6 @@
 using System.Text;
 using UAssetEditor.Cli;
+using UAssetEditor.Core.AssetSources;
 using UAssetEditor.Core.AssetSources.IoStore;
 using UAssetEditor.Mcp.Tests.Rig;
 using UAssetEditor.Tooling;
@@ -85,6 +86,39 @@ public sealed class CliPakTests : IDisposable
         var ex = Assert.Throws<ArgException>(() => PakCommands.Pack(new ArgReader([source, Path.Combine(source, "mod.pak")])));
 
         Assert.Equal("--output must not be inside the source folder.", ex.Message);
+    }
+
+    [Fact]
+    public void Pack_OverAPakTheSourceFolderLinksTo_PacksTheOldPakWhole()
+    {
+        var source = SourceFolder();
+        var output = _folder.Combine("out", "mod.pak");
+        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+        File.WriteAllText(output, "the old pak");
+        using var links = new TestLinks();
+        links.MakeFolderLink(Path.Combine(source, "linked"), Path.GetDirectoryName(output)!);
+
+        Assert.Equal(0, PakCommands.Pack(new ArgReader([source, output, "--overwrite"])));
+
+        using var packed = new PakAssetSource(output);
+        using var entry = packed.ReadOriginalBytes("linked/mod.pak", TestContext.Current.CancellationToken);
+        Assert.Equal("the old pak", Encoding.UTF8.GetString(entry.ToArray()));
+        Assert.Equal(["mod.pak"], Directory.GetFiles(Path.GetDirectoryName(output)!).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void Pack_OverAHardLinkToASourceFile_ReplacesTheLink_AndLeavesTheSourceAlone()
+    {
+        var source = SourceFolder();
+        var inSource = Path.Combine(source, "Content", "A.txt");
+        var output = _folder.Combine("mod.pak");
+        TestLinks.MakeHardLink(output, inSource);
+
+        Assert.Equal(0, PakCommands.Pack(new ArgReader([source, output, "--overwrite"])));
+
+        Assert.Equal("a", File.ReadAllText(inSource));
+        using var packed = new PakAssetSource(output);
+        Assert.Equal(["Content/A.txt"], packed.ListAllEntries());
     }
 
     [Fact]

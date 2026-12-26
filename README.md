@@ -38,7 +38,7 @@ The result is a single self-contained `UAssetEditor.App.exe` under `src/UAssetEd
 
 ### Command line and Linux
 
-`uacli` (`src/UAssetEditor.Cli`) does from the command line what the app does; `uacli --help` lists the commands. The app needs Windows, while `uacli` and the MCP server also run on x64 Linux with glibc 2.34 or newer (Ubuntu 22.04, Debian 12).
+`uacli` (`src/UAssetEditor.Cli`) does from the command line what the app does; `uacli --help` lists the commands. The app needs Windows, while `uacli` and the MCP server also run on x64 Linux with glibc 2.34 or newer (Ubuntu 22.04, Debian 12) and zlib, which the IoStore commands need.
 
 On Linux, each release has `UAssetEditor-linux-x64.tar.gz` with both programs:
 

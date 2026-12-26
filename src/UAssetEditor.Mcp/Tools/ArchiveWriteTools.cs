@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using Microsoft.Extensions.Logging;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 using UAssetAPI;
@@ -14,7 +13,7 @@ namespace UAssetEditor.Mcp.Tools;
 /// <summary>Tools that write archives or loose files from .pak and IoStore containers. Every one refuses to replace an
 /// existing output unless told to. Windows and x64 Linux only: they run the bundled pak worker and retoc.</summary>
 [McpServerToolType]
-internal sealed partial class ArchiveWriteTools(MappingsStore store, ILogger<ArchiveWriteTools> logger)
+internal sealed class ArchiveWriteTools(MappingsStore store)
 {
     private const int DefaultUnpackFiles = 1000;
     private const int MaxUnpackFiles = 20_000;
@@ -99,7 +98,7 @@ internal sealed partial class ArchiveWriteTools(MappingsStore store, ILogger<Arc
 
         var bitmaps = ToolInput.Optional(defaultHiddenMaterialBitmaps, nameof(defaultHiddenMaterialBitmaps), 200);
         var settings = OpenSettings.Create(store, game, engineVersion, usmap, aesKey: aesKey);
-        PackOutputs.Refuse(source, target, settings.Game == Game.MarvelRivals, overwrite, pakIsStaged: true, ToolPaths.PackNames);
+        PackOutputs.Refuse(source, target, settings.Game == Game.MarvelRivals, overwrite, ToolPaths.PackNames);
         var rivalsOnly = obfuscate || kawaiiPhysics || patchDefaultHiddenMats || bitmaps != null;
 
         return isIoStore
@@ -107,7 +106,7 @@ internal sealed partial class ArchiveWriteTools(MappingsStore store, ILogger<Arc
             : await PackPakAsync(source, target, settings, mount, pakVersion, compression, rivalsOnly, progress, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task<PackResult> PackPakAsync(
+    private static async Task<PackResult> PackPakAsync(
         string source, string target, OpenSettings settings, string? mount, string? pakVersion, string? compression,
         bool rivalsOnly, IProgress<ProgressNotificationValue>? progress, CancellationToken cancellationToken)
     {
@@ -124,52 +123,12 @@ internal sealed partial class ArchiveWriteTools(MappingsStore store, ILogger<Arc
         var sink = new ProgressSink(progress, "Packed files");
         var key = settings.AesKey;
 
-        var succeeded = await StagedAsync(target, async staging =>
-        {
-            var result = await ToolRuntime.UsePakWorkerBlockingAsync(
-                () => PakPacker.Build(source, staging, mountPoint, version, codecs, key, settings.PakVariant, sink, cancellationToken),
-                cancellationToken).ConfigureAwait(false);
-            if (result.HasFailures) throw new McpException($"Packing failed: {Untrusted.Clean(result.FailedEntries[0].Reason, 400)}");
-            return result.SucceededCount;
-        }).ConfigureAwait(false);
-        return new PackResult(target, "pak", succeeded, [$"mount point {mountPoint}, pak version {version}"], settings.Warnings());
+        var result = await ToolRuntime.UsePakWorkerBlockingAsync(
+            () => PakPacker.Build(source, target, mountPoint, version, codecs, key, settings.PakVariant, sink, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+        if (result.HasFailures) throw new McpException($"Packing failed: {Untrusted.Clean(result.FailedEntries[0].Reason, 400)}");
+        return new PackResult(target, "pak", result.SucceededCount, [$"mount point {mountPoint}, pak version {version}"], settings.Warnings());
     }
-
-    /// <summary>Runs <paramref name="build"/> against a staging name beside <paramref name="target"/> and moves the file into
-    /// place only once it returned, so a cancelled or failed build leaves no partial archive and keeps the file it was to replace.</summary>
-    internal async Task<T> StagedAsync<T>(string target, Func<string, Task<T>> build)
-    {
-        var folder = Path.GetDirectoryName(target)!;
-        Directory.CreateDirectory(folder);
-        var staging = Path.Combine(folder, $"{Path.GetFileNameWithoutExtension(target)}.{Guid.NewGuid():N}.partial{Path.GetExtension(target)}");
-        try
-        {
-            var built = await build(staging).ConfigureAwait(false);
-            File.Move(staging, target, overwrite: true);
-            return built;
-        }
-        finally
-        {
-            DeleteStaging(staging);
-        }
-    }
-
-    /// <summary>A no-op once the archive was moved into place. A staging file that cannot go (a scanner holding it) stays
-    /// under its staging name, so the error the caller sees is the build's own, not the clean-up's.</summary>
-    private void DeleteStaging(string staging)
-    {
-        try
-        {
-            File.Delete(staging);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            LogStagingNotDeleted(ex, staging);
-        }
-    }
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete the staged archive {Staging}; it stays under that name")]
-    private partial void LogStagingNotDeleted(Exception exception, string staging);
 
     private static async Task<PackResult> PackIoStoreAsync(
         string source, string target, OpenSettings settings, bool rivalsOnly, bool obfuscate, bool kawaiiPhysics, bool patchDefaultHiddenMats,

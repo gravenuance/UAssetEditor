@@ -95,8 +95,7 @@ internal static class PakCommands
             ".PAK" => PackToPak,
             _ => throw new ArgException($"--output must end in .pak or .utoc, not '{Path.GetExtension(output)}'."),
         };
-        // PakPacker writes the .pak in place; an IoStore container is always staged and moved into place.
-        PackOutputs.Refuse(sourceFolder, output, AssetIo.ResolveGame(args) == Game.MarvelRivals, args.Switch("overwrite"), pakIsStaged: false, PackNames);
+        PackOutputs.Refuse(sourceFolder, output, AssetIo.ResolveGame(args) == Game.MarvelRivals, args.Switch("overwrite"), PackNames);
         return pack(args, sourceFolder, output);
     }
 

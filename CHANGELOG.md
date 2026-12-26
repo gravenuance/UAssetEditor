@@ -5,7 +5,7 @@ All notable changes to this project are documented here.
 ## [Unreleased]
 
 ### Added
-- `uacli` and the MCP server run on x64 Linux (glibc 2.34 or newer), pak and IoStore tools included. Releases carry both in `UAssetEditor-linux-x64.tar.gz` (README, "Command line and Linux"; `docs/adr/0003-cli-and-mcp-server-on-linux.md`). There, `game-log` looks for Marvel Rivals' logs in the game's Proton prefix, and `REPAK_OODLE_DLL` takes a `liboo2corelinux64.so.<n>`.
+- `uacli` and the MCP server run on x64 Linux (glibc 2.34 or newer, zlib), pak and IoStore tools included. Releases carry both in `UAssetEditor-linux-x64.tar.gz` (README, "Command line and Linux"; `docs/adr/0003-cli-and-mcp-server-on-linux.md`). There, `game-log` looks for Marvel Rivals' logs in the game's Proton prefix, and `REPAK_OODLE_DLL` takes a `liboo2corelinux64.so.<n>`.
 - `uacli` can be published as a single file, as the MCP server can: `dotnet publish … -p:ToolRuntime=win-x64` or `linux-x64`.
 
 ### Changed
@@ -13,6 +13,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 - On Linux, file paths that differ only in letter case are two files: they no longer share a loaded usmap or a script's ops, and `usmap triage` no longer drops one of them. A stored `.USMAP` is listed there too. A hard link to a file is recognised, so an output cannot overwrite its own source through one.
+- A legacy `.pak` is built under a temporary name and moved into place once it is whole, in the app and `uacli` as the MCP server already did. A failed or cancelled pack used to destroy the pak it was to replace, and a source folder linking to that pak was packed with the half-written one. `uacli pack` now accepts an output that is a hard link to a source file: it replaces the link and leaves the source alone.
 
 ## [1.13.0] - 2026-12-26
 

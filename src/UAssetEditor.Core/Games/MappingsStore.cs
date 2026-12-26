@@ -128,7 +128,8 @@ public sealed partial class MappingsStore
         }
 
         // Another file of the same build, or another one without a build (a different name), is what force replaces.
-        foreach (var stale in existing.Where(entry => !string.Equals(entry.Path, target, FinalPaths.PathComparison)))
+        // The files are compared, not their names: a folder that ignores case, which Linux can have too, holds one file for two spellings.
+        foreach (var stale in existing.Where(entry => !FinalPaths.SameFile(entry.Path, target)))
             File.Delete(stale.Path);
         return new StoredMappings(resolved, target);
     }

@@ -115,27 +115,6 @@ public sealed class FinalPathsTests : IDisposable
     }
 
     [Fact]
-    public void ReachesInto_SeesAFileOutsideThatIsAHardLinkToOneInside_WhichIsInsideDoesNot()
-    {
-        var folder = Path.Combine(_dir, "src");
-        var outside = Path.Combine(_dir, "out");
-        var deep = Path.Combine(folder, "sub", ".hidden");
-        Directory.CreateDirectory(deep);
-        Directory.CreateDirectory(outside);
-        File.WriteAllText(Path.Combine(deep, "y.pak"), "x");
-        TestLinks.MakeHardLink(Path.Combine(outside, "x.pak"), Path.Combine(deep, "y.pak"));
-        File.WriteAllText(Path.Combine(outside, "z.pak"), "x");
-        TestLinks.MakeHardLink(Path.Combine(outside, "w.pak"), Path.Combine(outside, "z.pak"));
-        _links.MakeFolderLink(Path.Combine(folder, "to outside"), outside); // what it leads to is not in the folder
-
-        Assert.True(FinalPaths.ReachesInto(Path.Combine(outside, "x.pak"), folder));
-        Assert.False(FinalPaths.ReachesInto(Path.Combine(outside, "w.pak"), folder));
-        Assert.False(FinalPaths.ReachesInto(Path.Combine(outside, "new.pak"), folder));
-        Assert.True(FinalPaths.ReachesInto(Path.Combine(folder, "new.pak"), folder));
-        Assert.False(FinalPaths.IsInside(Path.Combine(outside, "x.pak"), folder));
-    }
-
-    [Fact]
     public void FileKey_IsSharedByHardLinks_ButNotByACopyOrAMissingFile()
     {
         var original = Path.Combine(_dir, "a.pak");

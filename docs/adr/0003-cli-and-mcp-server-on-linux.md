@@ -17,7 +17,7 @@ Games run on Linux through Proton, and their files can be modded there. Core, `u
 Port `uacli` and the MCP server for x64.
 
 - The Linux `librepak_bind.so` and `retoc` are built from the same commits as the Windows ones and vendored beside them (`THIRD_PARTY_NOTICES.md`). They need glibc 2.34 or newer, and retoc zlib.
-- File paths are compared by the system's own case rule (`FinalPaths.PathComparison`), and hard links are recognised by device and inode. Linux cannot list a file's other names, so the check that an output does not write into its source folder searches that folder, but only when the output already has more than one name.
+- File paths are compared by the system's own case rule (`FinalPaths.PathComparison`), and hard links are recognised by device and inode. Linux cannot list a file's other names, so no output is written in place: a pak, like a container, is built under another name and moved over the output, which leaves every other link to the old file alone.
 - The merged view retoc reads is made of symbolic links on Linux, hard links on Windows.
 - Oodle is `liboo2corelinux64.so.<n>` there (0001, 0002). A Windows DLL found in a game's install is passed over.
 - Marvel Rivals' logs are looked for in the game's Proton prefix, in every Steam library.

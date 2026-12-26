@@ -149,6 +149,18 @@ public sealed class MappingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Add_ForceWithTheStoredNameInAnotherCase_LeavesExactlyTheNewUsmap()
+    {
+        // Two files or one, depending on whether the folder tells case apart; a Linux folder can be of either kind.
+        _store.Add(Source(DumperName), _rivals);
+
+        var added = _store.Add(Source(DumperName.ToUpperInvariant(), OtherUsmap), _rivals, force: true);
+
+        Assert.Equal(OtherUsmap, File.ReadAllBytes(added.Path));
+        Assert.Single(_store.List(_rivals));
+    }
+
+    [Fact]
     public void Latest_IsTheHighestBuild_NotTheNewestFileOrAlphabeticallyLast()
     {
         _store.Add(Source("a.usmap"), _rivals, build: 3939753);
