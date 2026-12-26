@@ -40,7 +40,7 @@ The result is a single self-contained `UAssetEditor.App.exe` under `src/UAssetEd
 
 | What | Default location | Override |
 |---|---|---|
-| Logs (the MCP server's in `Logs\Mcp`), and the retoc and pak worker executables the app extracts on first run (all rebuildable) | `%LOCALAPPDATA%\UAssetEditor\Logs` and `...\Tools` (`$XDG_CACHE_HOME/UAssetEditor` on Linux) | `UASSETEDITOR_CACHE_DIR` |
+| Logs (the MCP server's in `Logs\Mcp`), the retoc and pak worker executables the app extracts on first run, and a downloaded Oodle library (all rebuildable) | `%LOCALAPPDATA%\UAssetEditor\Logs` and `...\Tools` (`$XDG_CACHE_HOME/UAssetEditor` on Linux) | `UASSETEDITOR_CACHE_DIR` |
 | Stored usmaps | `%LOCALAPPDATA%\UAssetEditor\Mappings\<game>` | `UASSETEDITOR_MAPPINGS_DIR` |
 | The last session (source path, settings) | `%LOCALAPPDATA%\UAssetEditor\lastSession.json` | none |
 
@@ -48,12 +48,15 @@ Pak extractions for editing and IoStore repacking use the system temp folder and
 
 ### Oodle-compressed paks
 
-Some older Unreal 4 games (Days Gone) compress their `.pak` entries with Oodle, a proprietary library by Epic Games Tools (RAD) that this project does not include or distribute. Reading those entries needs your own copy of the 64-bit `oo2core_<n>_win64.dll`, found in this order:
+Some older Unreal 4 games (Days Gone) compress their `.pak` entries with Oodle, a proprietary library by Epic Games Tools (RAD) that this project does not include or distribute. The first time an entry needs it, the app looks for the 64-bit `oo2core_<n>_win64.dll` in this order:
 
 1. `REPAK_OODLE_DLL`, set to the full path of the DLL (in the app, the CLI or the MCP server's environment).
-2. A copy in the game's install. Starting at the pak's folder, up to five parent folders are examined for the game's root (a folder with an `Engine` folder or a `.uproject`, or whose child on the way to the pak is a project folder with `Content` and `Binaries\Win64`; never a drive root). A DLL next to a loose pak that is not inside such a game folder is not found: use `REPAK_OODLE_DLL` for it. The search stops at that root and looks only inside it: the root itself, `Engine\Binaries\ThirdParty\Oodle\**` and `<project>\Binaries\Win64`. The highest version found wins. It runs when an entry read first needs Oodle, not when a pak is opened.
+2. A copy in the game's install. Starting at the pak's folder, up to five parent folders are examined for the game's root (a folder with an `Engine` folder or a `.uproject`, or whose child on the way to the pak is a project folder with `Content` and `Binaries\Win64`; never a drive root). A DLL next to a loose pak that is not inside such a game folder is not found: use `REPAK_OODLE_DLL` for it. The search stops at that root and looks only inside it: the root itself, `Engine\Binaries\ThirdParty\Oodle\**` and `<project>\Binaries\Win64`. The highest version found wins.
+3. A download. Oodle 2.9.10 (about 640 KB) is fetched once from the community mirror [WorkingRobot/OodleUE](https://github.com/WorkingRobot/OodleUE) into `Tools\oodle` in the cache folder, and used only if it matches a known SHA-256. The mirror states that the file falls under the [Unreal Engine EULA](https://www.unrealengine.com/eula/unreal).
 
-Only a file named `oo2core_<n>_win64.dll` is accepted, and neither `PATH` nor the working folder is searched by this app. A `REPAK_OODLE_DLL` that is not a full path to such a file is an error, never passed on to the pak worker. Many games link Oodle into their executable and ship no DLL (Days Gone and Marvel Rivals do not); take it from another Unreal game that does ship one (for example Final Fantasy VII Remake keeps `oo2core_7_win64.dll` under `Engine\Binaries\ThirdParty\Oodle\Win64`) and point `REPAK_OODLE_DLL` at it. Without a DLL, opening an Oodle entry fails with "Oodle DLL not found. Point REPAK_OODLE_DLL at the game's oo2core_*_win64.dll."
+To avoid the download, for example on a machine that is offline, set `REPAK_OODLE_DLL`. Many games link Oodle into their executable and ship no DLL (Days Gone and Marvel Rivals do not), but others do: Final Fantasy VII Remake keeps `oo2core_7_win64.dll` under `Engine\Binaries\ThirdParty\Oodle\Win64`.
+
+Only a file named `oo2core_<n>_win64.dll` is accepted, and neither `PATH` nor the working folder is searched by this app. A `REPAK_OODLE_DLL` that is not a full path to such a file is an error: it is never passed on to the pak worker, and nothing is downloaded in its place. When the download fails, the error says why; the app asks the server again after a minute at the earliest.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the non-obvious design decisions behind the pak worker process, retoc integration, and a few other things that aren't visible just from reading the code top to bottom.
 

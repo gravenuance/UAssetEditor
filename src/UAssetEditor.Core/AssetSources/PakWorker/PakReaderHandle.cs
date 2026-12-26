@@ -14,8 +14,8 @@ namespace UAssetEditor.Core.AssetSources.PakWorker;
 /// respawn-and-reopen story; <c>PakWriterHandle</c> (Phase 2) cannot offer the same
 /// guarantee, since a pak writer session has no append/resume capability.
 /// <para>
-/// A read that fails for want of an Oodle DLL looks for one near the pak and, when it finds one the worker does not
-/// hold, moves this reader (and only it) to the worker that does, see <see cref="PakWorkerProcess.ForOodleLibrary"/>.
+/// A read that fails for want of an Oodle DLL looks for one near the pak, else downloads it, and, when the worker does not
+/// hold that one, moves this reader (and only it) to the worker that does, see <see cref="PakWorkerProcess.ForOodleLibrary"/>.
 /// </para>
 /// <para>
 /// The worker, the session id and the open state change together under one lock, so reads, reopens, moves and
@@ -28,6 +28,7 @@ public sealed partial class PakReaderHandle : IDisposable
     private readonly byte[]? _aesKey;
     private readonly PakVariant _variant;
     private readonly Func<string, OodleLookup> _locateOodle;
+    private readonly OodleDownload? _oodleDownload;
 #pragma warning disable CA2213 // holds no OS handle (AvailableWaitHandle is never used); disposing it would break a caller still waiting on it
     private readonly SemaphoreSlim _gate = new(1, 1);
 #pragma warning restore CA2213
@@ -47,13 +48,15 @@ public sealed partial class PakReaderHandle : IDisposable
 
     /// <param name="variant">The pak format of the game the pak comes from; a Marvel Rivals pak is unreadable as <see cref="PakVariant.Standard"/>.</param>
     public PakReaderHandle(PakWorkerProcess process, string pakPath, byte[]? aesKey, PakVariant variant = PakVariant.Standard)
-        : this(process, pakPath, aesKey, static path => OodleLibrary.Locate(path), variant)
+        : this(process, pakPath, aesKey, static path => OodleLibrary.Locate(path), variant, OodleDownload.Shared)
     {
     }
 
     /// <summary><paramref name="locateOodle"/> finds the pak's Oodle DLL, only once a read has failed for want of one (a test seam: the real lookup depends on the machine).</summary>
-    internal PakReaderHandle(PakWorkerProcess process, string pakPath, byte[]? aesKey, Func<string, OodleLookup> locateOodle, PakVariant variant = PakVariant.Standard)
+    /// <param name="oodleDownload">Asked when the lookup finds nothing; null never downloads.</param>
+    internal PakReaderHandle(PakWorkerProcess process, string pakPath, byte[]? aesKey, Func<string, OodleLookup> locateOodle, PakVariant variant = PakVariant.Standard, OodleDownload? oodleDownload = null)
     {
+        _oodleDownload = oodleDownload;
         _process = process;
         _client = new PakWorkerClient(process);
         _pakPath = pakPath;
@@ -183,6 +186,8 @@ public sealed partial class PakReaderHandle : IDisposable
     {
         // Only a found DLL is kept: a failed search is repeated by the next read, so a DLL the user adds meanwhile is found (as OodleLibrary promises).
         var oodle = _oodle ?? _locateOodle(_pakPath);
+        if (oodle == OodleLibrary.NotFound && _oodleDownload != null) // a rejected REPAK_OODLE_DLL is the user's to fix, not to work around
+            oodle = await _oodleDownload.GetAsync(cancellationToken).ConfigureAwait(false);
         if (oodle.Path != null) _oodle = oodle;
         var error = firstError;
         var worker = oodle.Path != null ? _process.ForOodleLibrary(oodle.Path) : _process;

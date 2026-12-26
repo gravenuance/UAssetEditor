@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+- Oodle-compressed `.pak` entries (Days Gone, legacy UE4 paks) can be read without supplying a DLL: when neither `REPAK_OODLE_DLL` nor the game has one, Oodle 2.9.10 is downloaded once into the cache folder and checked against a known SHA-256 (README, "Oodle-compressed paks"; `docs/adr/0002-download-oodle-as-a-last-resort.md`).
+
 ### Changed
 - Rebuilt the bundled retoc from `14d415c`, on repak 0.3.0 (`584db6a`). retoc's code is unchanged since `4c97820`; only its repak dependency moved.
 
