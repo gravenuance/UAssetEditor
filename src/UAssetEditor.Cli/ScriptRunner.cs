@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text;
+using UAssetEditor.Core;
 using UAssetEditor.Tooling;
 
 namespace UAssetEditor.Cli;
@@ -57,7 +58,7 @@ internal static class ScriptRunner
         if (!File.Exists(planPath)) throw new ArgException($"Plan file not found: {planPath}");
         _ = AssetIo.ResolveVersion(args); // a bad --game or --version should stop the run here, not fail every asset the same way
 
-        var parsedOps = new Dictionary<string, IReadOnlyList<ScriptOp>>(StringComparer.OrdinalIgnoreCase);
+        var parsedOps = new Dictionary<string, IReadOnlyList<ScriptOp>>(FinalPaths.PathComparer);
         var jobs = new List<(string Asset, IReadOnlyList<ScriptOp> Ops)>();
         var lineNumber = 0;
         foreach (var rawLine in File.ReadLines(planPath))

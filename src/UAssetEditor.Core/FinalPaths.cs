@@ -163,7 +163,7 @@ public static class FinalPaths
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
         if (!File.Exists(path)) return null;
-        if (OperatingSystem.IsLinux()) return LinuxFileKey(path);
+        if (OperatingSystem.IsLinux()) return LinuxFileId(path).Key;
         if (!OperatingSystem.IsWindows()) return null;
         var info = InformationOf(path);
         return string.Create(CultureInfo.InvariantCulture, $"{info.VolumeSerialNumber:x8}:{info.FileIndexHigh:x8}{info.FileIndexLow:x8}");
@@ -181,7 +181,7 @@ public static class FinalPaths
     /// <summary>True when writing <paramref name="path"/> in place changes a file inside <paramref name="folder"/>: it lies
     /// inside, or is a hard link to a file there. A file written to a staging name and moved over the path changes no other
     /// link, so <see cref="IsInside"/> is the check for that.</summary>
-    /// <exception cref="PathNotPlaceableException">The path is a file with other hard links on the folder's volume whose names cannot be listed.</exception>
+    /// <exception cref="PathNotPlaceableException">The path is a file with other hard links, and whether one is in the folder cannot be told.</exception>
     public static bool ReachesInto(string path, string folder)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -190,8 +190,10 @@ public static class FinalPaths
         var root = FolderRoot(folder);
         var resolved = Resolve(path);
         if (resolved.StartsWith(root, PathComparison)) return true;
+        if (!File.Exists(resolved)) return false;
+        if (OperatingSystem.IsLinux()) return HoldsHardLinkTo(resolved, root);
         // Hard links never leave their volume, so a folder on another volume holds none of them.
-        if (!OperatingSystem.IsWindows() || !File.Exists(resolved) || !string.Equals(Path.GetPathRoot(resolved), Path.GetPathRoot(root), PathComparison)) return false;
+        if (!OperatingSystem.IsWindows() || !string.Equals(Path.GetPathRoot(resolved), Path.GetPathRoot(root), PathComparison)) return false;
         return HardLinkNamesOf(resolved).Any(name => name.StartsWith(root, PathComparison));
     }
 
@@ -203,24 +205,46 @@ public static class FinalPaths
     }
 
     private const int CurrentFolder = -100; // AT_FDCWD
+    private const uint StatxLinkCount = 0x4;
     private const uint StatxInode = 0x100;
     private const int StatxSize = 256;
+    private const int StatxLinkCountOffset = 16;
     private const int StatxInodeOffset = 32;
     private const int StatxDeviceMajorOffset = 136;
     private const int StatxDeviceMinorOffset = 140;
 
     // statx and not stat: its struct has one layout on every architecture.
-    private static string LinuxFileKey(string path)
+    private static (string Key, uint Links) LinuxFileId(string path)
     {
         var stat = new byte[StatxSize];
-        if (statx(CurrentFolder, Encoding.UTF8.GetBytes(path + '\0'), 0, StatxInode, stat) != 0)
+        if (statx(CurrentFolder, Encoding.UTF8.GetBytes(path + '\0'), 0, StatxInode | StatxLinkCount, stat) != 0)
             throw PathNotPlaceableException.Unplaceable(path, $"its file id cannot be read: {Marshal.GetPInvokeErrorMessage(Marshal.GetLastPInvokeError())}");
-        if ((BitConverter.ToUInt32(stat, 0) & StatxInode) == 0)
+        var given = BitConverter.ToUInt32(stat, 0);
+        if ((given & StatxInode) == 0)
             throw PathNotPlaceableException.Unplaceable(path, "its file system gives no file id");
 
         var major = BitConverter.ToUInt32(stat, StatxDeviceMajorOffset);
         var minor = BitConverter.ToUInt32(stat, StatxDeviceMinorOffset);
-        return string.Create(CultureInfo.InvariantCulture, $"{major:x8}{minor:x8}:{BitConverter.ToUInt64(stat, StatxInodeOffset):x16}");
+        var key = string.Create(CultureInfo.InvariantCulture, $"{major:x8}{minor:x8}:{BitConverter.ToUInt64(stat, StatxInodeOffset):x16}");
+        // A file system that does not count links may still have them.
+        return (key, (given & StatxLinkCount) == 0 ? uint.MaxValue : BitConverter.ToUInt32(stat, StatxLinkCountOffset));
+    }
+
+    // Linux cannot list a file's names, so the folder is searched for another one; a link met on the way is not followed.
+    private static bool HoldsHardLinkTo(string resolved, string root)
+    {
+        var (key, links) = LinuxFileId(resolved);
+        if (links <= 1 || !Directory.Exists(root)) return false;
+
+        var everything = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = false, AttributesToSkip = FileAttributes.ReparsePoint };
+        try
+        {
+            return Directory.EnumerateFiles(root, "*", everything).Any(file => LinuxFileId(file).Key == key);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or (IOException and not PathNotPlaceableException))
+        {
+            throw PathNotPlaceableException.Unplaceable(resolved, $"it has other hard links, and {root} cannot be searched for them: {ex.Message}", ex);
+        }
     }
 
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
@@ -281,6 +305,9 @@ public static class FinalPaths
     /// <summary>The comparison the platform's file names follow.</summary>
     public static StringComparison PathComparison =>
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    /// <summary><see cref="PathComparison"/> for sets and dictionaries keyed by path.</summary>
+    public static StringComparer PathComparer { get; } = StringComparer.FromComparison(PathComparison);
 
     // Other systems: follow each link part by part, as realpath does. The Windows path above asks the file system instead.
     internal static string ResolveLinks(string existing, Func<string, string?> linkTargetOf, LinkBudget budget)

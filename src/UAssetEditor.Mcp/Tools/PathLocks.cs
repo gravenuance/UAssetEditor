@@ -17,11 +17,8 @@ internal static class PathLocks
         public void Dispose() => Semaphore.Dispose();
     }
 
-    private static readonly StringComparer KeyComparison =
-        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
-
     // An entry lives only while a call holds or waits for it, so the table does not grow with every path ever touched.
-    private static readonly Dictionary<string, Gate> Gates = new(KeyComparison);
+    private static readonly Dictionary<string, Gate> Gates = new(FinalPaths.PathComparer);
 
     /// <summary>Runs <paramref name="work"/> once every path in <paramref name="paths"/> is free, holding them all until it ends.</summary>
     /// <remarks>Paths are taken in one fixed order, so two calls naming the same paths in different orders cannot deadlock.</remarks>
@@ -35,7 +32,7 @@ internal static class PathLocks
         // only then, and a call that came first must still hold it.
         var keys = paths.Select(OutputPaths.Resolve)
             .SelectMany(path => FinalPaths.FileKey(path) is { } file ? [path, "file:" + file] : new[] { path })
-            .Distinct(KeyComparison).Order(KeyComparison).ToList();
+            .Distinct(FinalPaths.PathComparer).Order(FinalPaths.PathComparer).ToList();
         var interested = new List<(string Key, Gate Gate)>();
         var acquired = new List<Gate>();
         try

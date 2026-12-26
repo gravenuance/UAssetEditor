@@ -8,10 +8,18 @@ public sealed class PakPackerDefaultsTests
     [Theory]
     [InlineData("D:/Mods/Marvel", "../../../Marvel/")]
     [InlineData("D:/Mods/Marvel/", "../../../Marvel/")]
-    [InlineData("D:\\Mods\\Marvel\\\\", "../../../Marvel/")]
     [InlineData("D:/Mods/Marvel/Sub/..", "../../../Marvel/")]
     public void DefaultMountPoint_IsTheFoldersOwnName_WhateverSlashesEndThePath(string folder, string expected) =>
         Assert.Equal(expected, PakPacker.DefaultMountPoint(folder));
+
+    [Fact]
+    public void DefaultMountPoint_TakesWindowsPaths_OnWindows()
+    {
+        if (!OperatingSystem.IsWindows()) return; // elsewhere these are ordinary file names
+
+        Assert.Equal("../../../Marvel/", PakPacker.DefaultMountPoint("D:\\Mods\\Marvel\\\\"));
+        Assert.All(["D:/", "C:\\", "\\\\", "\\\\server\\share\\"], root => Assert.Null(PakPacker.DefaultMountPoint(root)));
+    }
 
     [Fact]
     public void DefaultMountPoint_OfARelativePath_NamesTheFolderItResolvesTo() =>
@@ -21,10 +29,6 @@ public sealed class PakPackerDefaultsTests
     [InlineData("")]
     [InlineData("  ")]
     [InlineData("/")]
-    [InlineData("D:/")]
-    [InlineData("C:\\")]
-    [InlineData("\\\\")]
-    [InlineData("\\\\server\\share\\")]
     public void DefaultMountPoint_OfAPathWithNoFolderName_IsNull(string folder) =>
         Assert.Null(PakPacker.DefaultMountPoint(folder));
 }

@@ -308,8 +308,22 @@ public sealed class BackupWriteTests : IDisposable
     }
 
     [Fact]
-    public void BackupThatCannotBeReplaced_DoesNotFailASuccessfulWrite_ButSaysTheBackupIsNotInPlace()
+    public void BackupWhoseNameIsAFolder_DoesNotFailASuccessfulWrite_ButSaysTheBackupIsNotInPlace()
     {
+        Directory.CreateDirectory(_uasset + ".bak");
+
+        var result = PackageWriter.WithBackup(_uasset, backupFolder: null, WriteBoth);
+
+        Assert.Equal("header v2", File.ReadAllText(_uasset));
+        Assert.Equal("exports v1", File.ReadAllText(_uexp + ".bak"));
+        Assert.False(result.Placed);
+        Assert.Equal("header v1", File.ReadAllText(Assert.Single(result.Stranded)));
+    }
+
+    [Fact]
+    public void ReadOnlyBackup_DoesNotFailASuccessfulWrite_ButSaysTheBackupIsNotInPlace()
+    {
+        if (!OperatingSystem.IsWindows()) return; // elsewhere a read-only file can be replaced
         var oldBackup = _uasset + ".bak";
         File.WriteAllText(oldBackup, "header v0");
         File.SetAttributes(oldBackup, FileAttributes.ReadOnly);

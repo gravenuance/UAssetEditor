@@ -248,7 +248,7 @@ public static partial class RetocProcess
         var target = Path.GetFullPath(outputUtoc);
         var folder = Path.GetDirectoryName(target)
             ?? throw new ArgumentException($"{outputUtoc} is not a file path.", nameof(outputUtoc));
-        var owned = new HashSet<string>([target, .. CompanionsOf(target, writesCompanionPak)], StringComparer.OrdinalIgnoreCase);
+        var owned = new HashSet<string>([target, .. CompanionsOf(target, writesCompanionPak)], FinalPaths.PathComparer);
         var staging = Path.Combine(folder, $".{Path.GetFileNameWithoutExtension(target)}.{Guid.NewGuid():N}.partial");
         Directory.CreateDirectory(staging);
         var aside = Path.Combine(staging, "replaced");

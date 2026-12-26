@@ -93,7 +93,7 @@ public static class RetocLayerResolver
     }
 
     private static bool IsDirectlyIn(string utocPath, string folder) =>
-        string.Equals(Path.GetFullPath(Path.GetDirectoryName(utocPath)!), Path.GetFullPath(folder), StringComparison.OrdinalIgnoreCase);
+        string.Equals(Path.GetFullPath(Path.GetDirectoryName(utocPath)!), Path.GetFullPath(folder), FinalPaths.PathComparison);
 
     private static bool HasModName(string utocPath) =>
         Path.GetFileNameWithoutExtension(utocPath).EndsWith("_P", StringComparison.OrdinalIgnoreCase);
@@ -102,7 +102,7 @@ public static class RetocLayerResolver
     {
         foreach (var utoc in Directory.EnumerateFiles(sourceFolder, "*.utoc"))
         {
-            if (exclude != null && string.Equals(Path.GetFullPath(utoc), Path.GetFullPath(exclude), StringComparison.OrdinalIgnoreCase)) continue;
+            if (exclude != null && string.Equals(Path.GetFullPath(utoc), Path.GetFullPath(exclude), FinalPaths.PathComparison)) continue;
             LinkContainer(utoc, destFolder);
         }
     }

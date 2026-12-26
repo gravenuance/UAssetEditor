@@ -96,24 +96,15 @@ public sealed class AssetEditToolTests : IDisposable
     public async Task EditAsset_WhenTheBackupCannotBePutInPlace_SavesAnyway_AndDoesNotClaimItWasKept()
     {
         var path = Sample();
-        var stuck = path + ".bak";
-        await File.WriteAllTextAsync(stuck, "an older backup", _ct);
-        File.SetAttributes(stuck, FileAttributes.ReadOnly);
-        try
-        {
-            var result = await _rig.Edits.EditAssetAsync(path, SetCount, save: true, cancellationToken: _ct);
+        Directory.CreateDirectory(path + ".bak"); // no file can replace a folder
 
-            Assert.True(result.Saved);
-            Assert.Equal("7", AssetFixtures.ReadProperty(path, "Count"));
-            Assert.Null(result.Backup);
-            Assert.Contains("could not be put in place", result.Note, StringComparison.Ordinal);
-            Assert.DoesNotContain("are kept as .bak", result.Note, StringComparison.Ordinal);
-            Assert.Equal("an older backup", await File.ReadAllTextAsync(stuck, _ct));
-        }
-        finally
-        {
-            File.SetAttributes(stuck, FileAttributes.Normal);
-        }
+        var result = await _rig.Edits.EditAssetAsync(path, SetCount, save: true, cancellationToken: _ct);
+
+        Assert.True(result.Saved);
+        Assert.Equal("7", AssetFixtures.ReadProperty(path, "Count"));
+        Assert.Null(result.Backup);
+        Assert.Contains("could not be put in place", result.Note, StringComparison.Ordinal);
+        Assert.DoesNotContain("are kept as .bak", result.Note, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -1,3 +1,5 @@
+using UAssetEditor.Core;
+
 namespace UAssetEditor.Tooling;
 
 /// <summary>Checks every front end makes before unpacking a pak into a folder.</summary>
@@ -23,7 +25,7 @@ internal static class PakUnpacking
         try
         {
             var path = Path.GetFullPath(Path.Combine(root, entry.Replace('/', Path.DirectorySeparatorChar)));
-            return path.StartsWith(root, StringComparison.OrdinalIgnoreCase) && File.Exists(path);
+            return path.StartsWith(root, FinalPaths.PathComparison) && File.Exists(path);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {

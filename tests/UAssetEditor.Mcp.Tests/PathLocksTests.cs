@@ -76,7 +76,6 @@ public sealed class PathLocksTests : IDisposable
     [Fact]
     public async Task CallsOnTwoHardLinksToOneFile_RunOneAtATime()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var original = _folder.Combine("A.uasset");
         await File.WriteAllTextAsync(original, "x", _ct);
         var hardLink = _folder.Combine("B.uasset");

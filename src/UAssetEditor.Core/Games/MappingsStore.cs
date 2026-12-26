@@ -128,7 +128,7 @@ public sealed partial class MappingsStore
         }
 
         // Another file of the same build, or another one without a build (a different name), is what force replaces.
-        foreach (var stale in existing.Where(entry => !string.Equals(entry.Path, target, StringComparison.OrdinalIgnoreCase)))
+        foreach (var stale in existing.Where(entry => !string.Equals(entry.Path, target, FinalPaths.PathComparison)))
             File.Delete(stale.Path);
         return new StoredMappings(resolved, target);
     }
@@ -140,7 +140,7 @@ public sealed partial class MappingsStore
         if (!Directory.Exists(directory)) return [];
 
         var entries = new List<StoredMappings>();
-        foreach (var path in Directory.EnumerateFiles(directory, "*" + Extension))
+        foreach (var path in Directory.EnumerateFiles(directory)) // a "*.usmap" pattern would miss ".USMAP" on Linux
         {
             if (!path.EndsWith(Extension, StringComparison.OrdinalIgnoreCase)) continue;
             entries.Add(new StoredMappings(ParseBuild(Path.GetFileName(path)), path));

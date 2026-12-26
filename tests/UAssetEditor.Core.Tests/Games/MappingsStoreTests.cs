@@ -171,6 +171,14 @@ public sealed class MappingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void List_ShowsAUsmapWhoseExtensionIsInCapitals_AsAddTakesIt()
+    {
+        var stored = _store.Add(Source("Marvel.USMAP"), _rivals, build: 4008108);
+
+        Assert.Equal([stored], _store.List(_rivals));
+    }
+
+    [Fact]
     public void List_ShowsHandPlacedFilesWithoutABuild_AfterTheBuilds()
     {
         _store.Add(Source(DumperName), _rivals);

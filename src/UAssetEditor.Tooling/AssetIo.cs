@@ -5,6 +5,7 @@ using System.Text.Json.Serialization;
 using UAssetAPI;
 using UAssetAPI.UnrealTypes;
 using UAssetAPI.Unversioned;
+using UAssetEditor.Core;
 using UAssetEditor.Core.AssetSources;
 using UAssetEditor.Core.Games;
 using UAssetEditor.Core.Games.Rivals;
@@ -59,10 +60,10 @@ internal static class AssetIo
     // One entry per file: the file's size and write time say which version of it the entry holds.
     private sealed record LoadedUsmap(long Length, long WriteTicks, Lazy<Usmap> Usmap);
 
-    private static readonly ConcurrentDictionary<string, LoadedUsmap> LoadedMappings = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, LoadedUsmap> LoadedMappings = new(FinalPaths.PathComparer);
 
     // The state of the game's logs each usmap was last checked against: one check per state, however many assets a --plan run opens.
-    private static readonly ConcurrentDictionary<string, string> StaleChecked = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, string> StaleChecked = new(FinalPaths.PathComparer);
 
     public static Usmap? ResolveMappings(ArgReader args, string option = "usmap")
     {
@@ -100,7 +101,7 @@ internal static class AssetIo
     internal static int CachedMappingsFor(string path)
     {
         var full = Path.GetFullPath(path);
-        return LoadedMappings.Keys.Count(key => key.StartsWith(full, StringComparison.OrdinalIgnoreCase));
+        return LoadedMappings.Keys.Count(key => key.StartsWith(full, FinalPaths.PathComparison));
     }
 
     /// <summary>--jobs, else one worker per CPU.</summary>
@@ -285,7 +286,7 @@ internal static class AssetIo
     /// </summary>
     public static BackupResult? SaveAs(UAsset asset, string source, string output, bool backup)
     {
-        var sameFile = string.Equals(Path.GetFullPath(output), Path.GetFullPath(source), StringComparison.OrdinalIgnoreCase);
+        var sameFile = string.Equals(Path.GetFullPath(output), Path.GetFullPath(source), FinalPaths.PathComparison);
         if (sameFile) return Save(asset, source, backup);
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);

@@ -130,8 +130,8 @@ public class PakAssetSourceTests
     [Fact]
     public void Constructor_WhenExtractionFails_LeavesNoTempDirectoryAndReleasesThePak()
     {
-        // '*' is not a legal file name character, so extracting this entry throws after the pak was opened.
-        using var pak = TestPaks.CreateTemp(new Dictionary<string, byte[]> { ["Content/Bad*Name.uasset"] = [1] });
+        // No file system takes a name this long, so extracting this entry throws after the pak was opened.
+        using var pak = TestPaks.CreateTemp(new Dictionary<string, byte[]> { [$"Content/{new string('x', 300)}.uasset"] = [1] });
         var tempRoot = Path.Combine(Path.GetTempPath(), "UAssetEditorTest_PakTempRoot_" + Guid.NewGuid());
         Directory.CreateDirectory(tempRoot);
 

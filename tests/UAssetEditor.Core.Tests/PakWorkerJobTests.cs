@@ -11,6 +11,7 @@ public sealed class PakWorkerJobTests(CleanWorkerFolder folder) : IClassFixture<
     [Fact]
     public async Task AWorker_EndsWhenItsHostsJobCloses_ThoughItsPipeIsStillOpen()
     {
+        if (!OperatingSystem.IsWindows()) return; // elsewhere there are no jobs: the worker ends when its pipe closes
         using var job = new KillOnCloseJob();
         using var worker = new PakWorkerProcess(folder.WorkerExecutable, job);
         var (processId, _) = await PakWorkerOodleTests.StateAsync(worker);

@@ -49,8 +49,25 @@ public sealed class RetocStagingTests : IDisposable
     }
 
     [Fact]
+    public async Task AFileThatCannotBePutInPlace_PutsTheOldOnesBack()
+    {
+        // The .utoc moves last, so the .ucas and .pak are already replaced when it meets the folder.
+        var output = Path.Combine(_dir, "mod_P.utoc");
+        await WriteContainerAsync(output, "old");
+        File.Delete(output);
+        Directory.CreateDirectory(output);
+
+        await Assert.ThrowsAnyAsync<SystemException>(() => RetocProcess.StagedAsync(output, writesCompanionPak: true, Build("new")));
+
+        Assert.Equal(
+            new Dictionary<string, string> { ["mod_P.utoc"] = "<folder>", ["mod_P.ucas"] = "old.ucas", ["mod_P.pak"] = "old.pak" },
+            Contents(_dir));
+    }
+
+    [Fact]
     public async Task AContainerFileHeldOpen_LeavesTheOldContainerWhole_NotMixedWithTheNewOne()
     {
+        if (!OperatingSystem.IsWindows()) return; // elsewhere an open file can be moved
         // The .utoc moves last, so the .ucas and .pak are already set aside when it fails and must be put back.
         var output = Path.Combine(_dir, "mod_P.utoc");
         await WriteContainerAsync(output, "old");
