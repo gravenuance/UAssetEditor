@@ -16,7 +16,7 @@ namespace UAssetEditor.Core.AssetSources;
 /// Like <see cref="PakPacker"/>, the actual writing goes through the out-of-process worker -
 /// a crash (whether reading an untouched source entry or writing the new pak) fails this
 /// whole attempt and discards the partial output, since the new pak's writer session isn't
-/// resumable either way; it doesn't take the app down with it.
+/// resumable either way; it doesn't take the app down with it, and a pak the new one was to replace stays.
 /// </summary>
 public static class PakRepacker
 {
@@ -38,6 +38,12 @@ public static class PakRepacker
     {
         ArgumentNullException.ThrowIfNull(source);
 
+        return PakPacker.Staged(outputPakPath, staging => BuildInto(source, staging, version, compression, entryFilter));
+    }
+
+    private static PakBulkResult BuildInto(
+        PakAssetSource source, string outputPakPath, PakVersion? version, PakCompression[]? compression, Func<string, bool>? entryFilter)
+    {
         using var writer = new PakWriterHandle(PakWorkerProcess.Shared);
         try
         {
@@ -67,14 +73,7 @@ public static class PakRepacker
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            TryDelete(outputPakPath);
             return new PakBulkResult { FailedEntries = [(outputPakPath, ex.Message)] };
         }
-    }
-
-    private static void TryDelete(string path)
-    {
-        try { if (File.Exists(path)) File.Delete(path); }
-        catch { /* best effort - a leftover partial pak isn't worth failing over */ }
     }
 }

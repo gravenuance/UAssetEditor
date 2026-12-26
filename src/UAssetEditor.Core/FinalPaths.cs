@@ -169,13 +169,16 @@ public static class FinalPaths
         return string.Create(CultureInfo.InvariantCulture, $"{info.VolumeSerialNumber:x8}:{info.FileIndexHigh:x8}{info.FileIndexLow:x8}");
     }
 
-    /// <summary>True when <paramref name="path"/> lies inside <paramref name="folder"/> once both are resolved; the folder itself is not inside.</summary>
+    /// <summary>True when a file moved to <paramref name="path"/> would lie inside <paramref name="folder"/>, both resolved. A link at
+    /// <paramref name="path"/> itself is not followed, since the move replaces it. The folder itself is not inside.</summary>
     public static bool IsInside(string path, string folder)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
 
-        return Resolve(path).StartsWith(FolderRoot(folder), PathComparison);
+        var full = Path.GetFullPath(path);
+        return Path.GetDirectoryName(full) is { } parent
+            && Path.Combine(Resolve(parent), Path.GetFileName(full)).StartsWith(FolderRoot(folder), PathComparison);
     }
 
     // A root such as C:\ keeps its separator when trimmed, so one is added only where it is missing.

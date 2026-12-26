@@ -61,7 +61,6 @@ internal static class PakRepack
             changes = sets.Sum(s => s.Changes.Count);
         }
 
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(output))!);
         // PakRepacker takes no token: once entries are being written, the pak is finished rather than left half-written.
         var result = await Task.Run(() => PakRepacker.Build(source, output), CancellationToken.None).ConfigureAwait(false);
         if (result.HasFailures) throw new ArgException($"Repacking failed: {result.FailedEntries[0].Reason}");

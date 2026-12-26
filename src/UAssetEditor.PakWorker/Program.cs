@@ -191,6 +191,7 @@ try
                     }
 
                     wsession.Writer.WriteIndex();
+                    await wsession.Stream.FlushAsync().ConfigureAwait(false); // a full disk must fail here: the host ignores errors on close
                     response = new PakWorkerResponse { Success = true, SessionId = request.SessionId };
                     break;
                 }

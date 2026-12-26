@@ -1,6 +1,7 @@
 using System.Text;
 using UAssetAPI;
 using UAssetEditor.Core.AssetSources;
+using UAssetEditor.Mcp.Tests.Rig;
 
 namespace UAssetEditor.Core.Tests;
 
@@ -149,5 +150,23 @@ public class PakRepackerTests
             File.Delete(pakPath);
             if (File.Exists(outputPath)) File.Delete(outputPath);
         }
+    }
+
+    [Fact]
+    public void Build_ThatFails_KeepsThePakItWasToReplace_AndLeavesNoPartialPak()
+    {
+        // The edited copy is held open, so reading it fails after the new pak was begun.
+        using var folder = new TempFolder();
+        using var pak = TestPaks.CreateTemp(new Dictionary<string, byte[]> { ["Content/A.txt"] = Encoding.UTF8.GetBytes("a") });
+        using var source = new PakAssetSource(pak.Path);
+        var output = folder.Combine("mod.pak");
+        File.WriteAllText(output, "precious");
+        using var held = new FileStream(source.ExtractEntry("Content/A.txt", TestContext.Current.CancellationToken), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        var result = PakRepacker.Build(source, output);
+
+        Assert.Equal(output, Assert.Single(result.FailedEntries).Entry);
+        Assert.Equal("precious", File.ReadAllText(output));
+        Assert.Equal(["mod.pak"], Directory.GetFiles(folder.Path).Select(Path.GetFileName));
     }
 }

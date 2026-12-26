@@ -151,7 +151,8 @@ public sealed class MappingsStoreTests : IDisposable
     [Fact]
     public void Add_ForceWithTheStoredNameInAnotherCase_LeavesExactlyTheNewUsmap()
     {
-        // Two files or one, depending on whether the folder tells case apart; a Linux folder can be of either kind.
+        // Two files or one, depending on whether the folder tells case apart. Only a Linux folder that ignores case (casefold, a
+        // mounted Windows drive) catches a comparison by name here; the usual test runs have none.
         _store.Add(Source(DumperName), _rivals);
 
         var added = _store.Add(Source(DumperName.ToUpperInvariant(), OtherUsmap), _rivals, force: true);

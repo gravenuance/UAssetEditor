@@ -88,6 +88,26 @@ public sealed class CliPakTests : IDisposable
         Assert.Equal("--output must not be inside the source folder.", ex.Message);
     }
 
+    [Theory]
+    [InlineData("mod.pak")]
+    [InlineData("mod.utoc")]
+    public void Pack_OverASymbolicLinkInItsOwnSourceFolder_IsRefused_WhereverTheLinkLeads(string name)
+    {
+        // A pack replaces the link, so the result would sit in the source. Windows needs a privilege to make one.
+        if (OperatingSystem.IsWindows()) return;
+        var source = SourceFolder();
+        var elsewhere = _folder.Combine(name);
+        File.WriteAllText(elsewhere, "mine");
+        var link = Path.Combine(source, name);
+        File.CreateSymbolicLink(link, elsewhere);
+
+        var ex = Assert.Throws<ArgException>(() => PakCommands.Pack(new ArgReader([source, link, "--version", "VER_UE4_27", "--overwrite"])));
+
+        Assert.Equal("--output must not be inside the source folder.", ex.Message);
+        Assert.Equal(elsewhere, new FileInfo(link).LinkTarget);
+        Assert.Equal("mine", File.ReadAllText(elsewhere));
+    }
+
     [Fact]
     public void Pack_OverAPakTheSourceFolderLinksTo_PacksTheOldPakWhole()
     {

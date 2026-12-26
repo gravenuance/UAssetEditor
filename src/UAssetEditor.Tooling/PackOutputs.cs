@@ -7,8 +7,8 @@ namespace UAssetEditor.Tooling;
 internal static class PackOutputs
 {
     /// <summary>Refuses a pack of <paramref name="source"/> into <paramref name="output"/> that would replace existing files without
-    /// <paramref name="overwrite"/> or put the output inside the source. Neither kind can write into the source through a link:
-    /// <see cref="PakPacker"/> and <see cref="RetocProcess.ConvertToZenAsync"/> build under another name and move the result over the output.</summary>
+    /// <paramref name="overwrite"/> or put the output inside the source. A link at the output is replaced, not written through:
+    /// <see cref="PakPacker"/> and <see cref="RetocProcess.ConvertToZenAsync"/> build under another name and move the result over it.</summary>
     public static void Refuse(string source, string output, bool writesCompanionPak, bool overwrite, PackNames names)
     {
         ArgumentNullException.ThrowIfNull(names);

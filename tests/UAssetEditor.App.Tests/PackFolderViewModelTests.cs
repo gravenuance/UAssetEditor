@@ -110,6 +110,35 @@ public class PackFolderViewModelTests
         }
     }
 
+    [Theory]
+    [InlineData(PackOutputFormat.Pak, "mod.pak")]
+    [InlineData(PackOutputFormat.IoStore, "mod.utoc")]
+    public async Task RunningAPack_IntoItsOwnSourceFolder_IsRefused_AndLeavesWhatIsThere(PackOutputFormat format, string name)
+    {
+        // The next pack would otherwise take the old output in as one of its files.
+        var folder = Path.Combine(Path.GetTempPath(), "UAssetEditorTest_PackVm_" + Guid.NewGuid());
+        Directory.CreateDirectory(folder);
+        var output = Path.Combine(folder, name);
+        await File.WriteAllTextAsync(output, "the old one", TestContext.Current.CancellationToken);
+        try
+        {
+            using var viewModel = CreateViewModel();
+            viewModel.SourceFolder = folder;
+            viewModel.OutputPath = output;
+            viewModel.OutputFormat = format;
+
+            await viewModel.RunCommand.ExecuteAsync(null);
+
+            Assert.Equal("The output must not be inside the source folder.", viewModel.Status);
+            Assert.False(viewModel.IsDone);
+            Assert.Equal("the old one", await File.ReadAllTextAsync(output, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     [Fact]
     public void CanRun_RequiresBothSourceFolderAndOutputPath()
     {
