@@ -107,7 +107,7 @@ public sealed class HelperTests : IDisposable
         Directory.CreateDirectory(real);
         File.WriteAllText(Path.Combine(real, "a.pak"), "x");
         var link = _folder.Combine("link");
-        _links.MakeJunction(link, real);
+        _links.MakeFolderLink(link, real);
 
         Assert.Throws<ArgException>(() => OutputPaths.RefuseSame(Path.Combine(real, "a.pak"), Path.Combine(link, "a.pak"), "pak", "output"));
         Assert.Throws<ArgException>(() => OutputPaths.RefuseSame(Path.Combine(link, "a.pak"), Path.Combine(real, "A.PAK"), "pak", "output"));
@@ -145,7 +145,7 @@ public sealed class HelperTests : IDisposable
         var elsewhere = _folder.Combine("elsewhere");
         Directory.CreateDirectory(folder);
         Directory.CreateDirectory(elsewhere);
-        _links.MakeJunction(Path.Combine(elsewhere, "into"), folder);
+        _links.MakeFolderLink(Path.Combine(elsewhere, "into"), folder);
 
         Assert.Throws<ArgException>(() => OutputPaths.RefuseInside(Path.Combine(elsewhere, "into", "out.pak"), folder, "output", "source"));
         OutputPaths.RefuseInside(Path.Combine(elsewhere, "out.pak"), folder, "output", "source");

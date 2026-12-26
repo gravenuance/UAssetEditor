@@ -26,7 +26,7 @@ public sealed class FinalPathsTests : IDisposable
         var real = Path.Combine(_dir, "real");
         Directory.CreateDirectory(Path.Combine(real, "sub"));
         var link = Path.Combine(_dir, "link");
-        _links.MakeJunction(link, real);
+        _links.MakeFolderLink(link, real);
 
         var viaLink = FinalPaths.Resolve(Path.Combine(link, "sub", "a.pak"));
 
@@ -69,7 +69,7 @@ public sealed class FinalPathsTests : IDisposable
         var real = Path.Combine(_dir, "real");
         Directory.CreateDirectory(real);
         var link = Path.Combine(_dir, "link");
-        _links.MakeJunction(link, real);
+        _links.MakeFolderLink(link, real);
         File.WriteAllText(Path.Combine(real, "a.pak"), "x");
 
         Assert.True(FinalPaths.SameFile(Path.Combine(real, "a.pak"), Path.Combine(link, "a.pak")));
@@ -111,7 +111,7 @@ public sealed class FinalPathsTests : IDisposable
         var outside = Path.Combine(_dir, "elsewhere");
         Directory.CreateDirectory(folder);
         Directory.CreateDirectory(outside);
-        _links.MakeJunction(Path.Combine(outside, "into"), folder);
+        _links.MakeFolderLink(Path.Combine(outside, "into"), folder);
 
         Assert.True(FinalPaths.IsInside(Path.Combine(outside, "into", "out.pak"), folder));
         Assert.False(FinalPaths.IsInside(Path.Combine(_dir, "mod2", "out.pak"), folder));
@@ -170,7 +170,7 @@ public sealed class FinalPathsTests : IDisposable
         var destination = Path.Combine(_dir, "dest");
         Directory.CreateDirectory(destination);
         var link = Path.Combine(destination, "Content");
-        _links.MakeJunction(link, Path.Combine(_dir, "outside", "missing"));
+        _links.MakeFolderLink(link, Path.Combine(_dir, "outside", "missing"));
 
         // A write through the link lands outside the destination once its target appears.
         Assert.False(FinalPaths.IsInside(Path.Combine(link, "a.uasset"), destination));
@@ -386,7 +386,7 @@ public sealed class FinalPathsTests : IDisposable
         if (!OperatingSystem.IsWindows()) return;
         Directory.CreateDirectory(Path.Combine(_dir, "outside"));
         var link = Path.Combine(_dir, "link");
-        _links.MakeJunction(link, Path.Combine(_dir.ToUpperInvariant(), "OUTSIDE", "missing"));
+        _links.MakeFolderLink(link, Path.Combine(_dir.ToUpperInvariant(), "OUTSIDE", "missing"));
 
         var resolved = FinalPaths.Resolve(Path.Combine(link, "a.uasset"));
 

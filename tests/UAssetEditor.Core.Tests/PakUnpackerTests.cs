@@ -183,7 +183,7 @@ public class PakUnpackerTests
         Directory.CreateDirectory(destination);
         Directory.CreateDirectory(outside);
         using var links = new TestLinks();
-        links.MakeJunction(Path.Combine(destination, "Content"), outside);
+        links.MakeFolderLink(Path.Combine(destination, "Content"), outside);
 
         try
         {
@@ -214,7 +214,7 @@ public class PakUnpackerTests
         var real = Path.Combine(root, "real");
         Directory.CreateDirectory(real);
         using var links = new TestLinks();
-        links.MakeJunction(Path.Combine(root, "alias"), real);
+        links.MakeFolderLink(Path.Combine(root, "alias"), real);
 
         try
         {
@@ -241,8 +241,8 @@ public class PakUnpackerTests
         var root = Path.Combine(Path.GetTempPath(), "UAssetEditorTest_UnpackLoop_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         using var links = new TestLinks();
-        links.MakeJunction(Path.Combine(root, "first"), Path.Combine(root, "second"));
-        links.MakeJunction(Path.Combine(root, "second"), Path.Combine(root, "first"));
+        links.MakeFolderLink(Path.Combine(root, "first"), Path.Combine(root, "second"));
+        links.MakeFolderLink(Path.Combine(root, "second"), Path.Combine(root, "first"));
 
         try
         {

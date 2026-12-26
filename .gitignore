@@ -12,6 +12,7 @@ custom.pak
 
 # Oodle is Epic/RAD's proprietary library: a local copy for testing must never be committed (docs/adr/0001)
 oo2core_*_win64.dll
+liboo2core*.so*
 
 # Agent instructions and settings: local to this machine, not published
 CLAUDE.md

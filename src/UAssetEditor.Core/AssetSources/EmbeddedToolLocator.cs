@@ -24,6 +24,9 @@ public static class EmbeddedToolLocator
     /// </summary>
     private static readonly ConcurrentDictionary<string, string> ResolvedPaths = new(StringComparer.Ordinal);
 
+    /// <summary>The file name (and resource name) of a bundled program on this system: with .exe on Windows only.</summary>
+    internal static string ExecutableName(string program) => OperatingSystem.IsWindows() ? program + ".exe" : program;
+
     public static string Resolve(string embeddedResourceName, string envVarOverrideName, Func<string?> devFallback)
     {
         ArgumentNullException.ThrowIfNull(embeddedResourceName);
@@ -102,7 +105,15 @@ public static class EmbeddedToolLocator
         var tempPath = targetPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
         using (var tempFile = File.Create(tempPath))
             resourceStream.CopyTo(tempFile);
+        MakeExecutable(tempPath);
         File.Move(tempPath, targetPath, overwrite: true);
         return targetPath;
+    }
+
+    /// <summary>Lets the user, and only them, run the file; Windows has no such permission.</summary>
+    internal static void MakeExecutable(string path)
+    {
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
     }
 }

@@ -12,7 +12,7 @@ using UAssetEditor.Tooling;
 
 namespace UAssetEditor.Mcp.Tests;
 
-// Pack, unpack, convert and repack run the bundled pak worker and retoc, which are Windows builds, as the Core pak tests do.
+// Pack, unpack, convert and repack run the bundled pak worker and retoc, as the Core pak tests do.
 public sealed class ArchiveWriteToolTests : IDisposable
 {
     private readonly McpRig _rig = new();
@@ -533,7 +533,7 @@ public sealed class ArchiveWriteToolTests : IDisposable
         var pak = MakePak("a.pak", "Content/A.txt");
         var before = await File.ReadAllBytesAsync(pak, _ct);
         var folderLink = _rig.Folder.Combine("alias");
-        _links.MakeJunction(folderLink, _rig.Folder.Path);
+        _links.MakeFolderLink(folderLink, _rig.Folder.Path);
         var hardLink = _rig.Folder.Combine("hard.pak");
         TestLinks.MakeHardLink(hardLink, pak);
 

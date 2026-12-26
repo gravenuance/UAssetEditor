@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using ModelContextProtocol;
 using UAssetEditor.Core.Tests;
@@ -6,7 +7,7 @@ using UAssetEditor.Mcp.Tools;
 
 namespace UAssetEditor.Mcp.Tests;
 
-// The pak and IoStore tools run the bundled pak worker and retoc, which are Windows builds, as the Core pak tests do.
+// The pak and IoStore tools run the bundled pak worker and retoc, as the Core pak tests do.
 public sealed class ArchiveReadToolTests : IDisposable
 {
     private readonly McpRig _rig = new();
@@ -139,11 +140,11 @@ public sealed class ArchiveReadToolTests : IDisposable
     }
 
     [Fact]
-    public void TheWindowsOnlyGuard_PassesOnWindows_AndExplainsItselfElsewhere()
+    public void ThePlatformGuard_PassesWhereTheNativeToolsRun_AndExplainsItselfElsewhere()
     {
-        var error = Record.Exception(() => ToolRuntime.RequireWindows("pak_list"));
+        var error = Record.Exception(() => ToolRuntime.RequireNativeTools("pak_list"));
 
-        if (OperatingSystem.IsWindows())
+        if (OperatingSystem.IsWindows() || (OperatingSystem.IsLinux() && RuntimeInformation.ProcessArchitecture == Architecture.X64))
         {
             Assert.Null(error);
         }

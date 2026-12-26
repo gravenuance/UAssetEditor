@@ -66,7 +66,7 @@ public sealed class PathLocksTests : IDisposable
         var real = _folder.Combine("real");
         Directory.CreateDirectory(real);
         var alias = _folder.Combine("alias");
-        _links.MakeJunction(alias, real);
+        _links.MakeFolderLink(alias, real);
 
         var most = await MostInsideAtOnce(20, i => [Path.Combine(i % 2 == 0 ? real : alias, "A.uasset")]);
 

@@ -86,7 +86,7 @@ Tools that only read (marked read-only, so a client can pre-approve them):
 | `search_assets` | Exports, properties, values or references in one asset or a folder, with progress. |
 | `preview_edit` | Dry run of script ops (`set`, `duplicate`, `splice-node`, ...); never writes. |
 | `preview_ruleset` | Dry run of a rule set over an asset or folder; never writes. |
-| `pak_info`, `pak_list`, `iostore_list` | A `.pak`'s header and entries, a `.utoc`'s chunk paths. Windows only. |
+| `pak_info`, `pak_list`, `iostore_list` | A `.pak`'s header and entries, a `.utoc`'s chunk paths. Windows and x64 Linux only. |
 | `usmap_list` | The stored usmaps, newest build first. |
 | `game_log_summary` | A decoded Marvel Rivals log reduced to engine build, mods, hero ids and crash block. |
 
@@ -96,8 +96,8 @@ Tools that write (the client asks first). Every one that can replace something i
 |---|---|
 | `edit_asset` | Runs script ops. A dry run unless `save=true`, which overwrites the `.uasset`/`.uexp` after copying both to `.bak` (the files as they were before that save, replaced on each save) and, on the first save, to `.orig.bak` (the original, never replaced); `backup=false` skips both. It saves nothing when any op was skipped, and one call at a time runs per file. A line cannot set its own `--usmap`, `--version` or `--game`, and its `--from-file` must be an existing local `.uasset`. |
 | `apply_ruleset` | Applies a rule set in place, with `.bak` and `.orig.bak` copies as for `edit_asset`; a failed asset is left unsaved and reported. |
-| `unpack_pak` | Extracts entries matching a required `filter` (real game paks are tens of GB); refuses more than `maxFiles` matches or an existing file unless `overwrite=true`. Windows only. |
-| `pack`, `to_legacy`, `repack` | Write a new `.pak`, `.utoc`/`.ucas` pair, legacy folder or `.pak`; refuse an existing output unless `overwrite=true`. `repack` never changes its source. Windows only. |
+| `unpack_pak` | Extracts entries matching a required `filter` (real game paks are tens of GB); refuses more than `maxFiles` matches or an existing file unless `overwrite=true`. Windows and x64 Linux only. |
+| `pack`, `to_legacy`, `repack` | Write a new `.pak`, `.utoc`/`.ucas` pair, legacy folder or `.pak`; refuse an existing output unless `overwrite=true`. `repack` never changes its source. Windows and x64 Linux only. |
 | `usmap_add` | Copies a dumped `.usmap` into the store; `force=true` replaces a stored build. |
 
 Asset tools take `game` (`rivals`, `ff7r`, `stellarblade`), `engineVersion`, `usmap` and `strict` like the `uacli` global options; with a game and no `usmap` they use the newest stored one and say which. They run on any OS; the pak and IoStore tools need Windows and say so elsewhere. Paths must be absolute and local (network paths are refused). Names, values and log lines in results come from files that may be crafted, so they are cleaned, capped and described to the model as data; results carry a `truncated` flag when a cap applied. AES keys are accepted as input for non-game paks but never returned or logged.

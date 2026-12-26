@@ -25,8 +25,8 @@ public enum RetocLayer
 /// an error, just wrong output: confirmed by converting a real, known-edited mod entry through
 /// that path and finding none of its edits in the result. <see cref="RetocLayer.Modded"/> fixes
 /// this by hard-linking the target's own .utoc/.ucas alongside the base game's containers in a
-/// scratch directory retoc's scan can actually see both in - hard links, not copies, so this costs
-/// no extra disk space or meaningful time even against a many-gigabyte base game install.
+/// scratch directory retoc's scan can actually see both in - hard links (symbolic ones outside Windows), not copies,
+/// so this costs no extra disk space or meaningful time even against a many-gigabyte base game install.
 /// </summary>
 public static class RetocLayerResolver
 {
@@ -120,13 +120,16 @@ public static class RetocLayerResolver
             var dest = Path.Combine(destFolder, baseName + extension);
             if (File.Exists(dest)) continue; // already linked - e.g. the target itself also appears in the base game's own folder listing
 
-            HardLinkOrCopy(source, dest);
+            LinkOrCopy(source, dest);
         }
     }
 
-    private static void HardLinkOrCopy(string source, string dest)
+    private static void LinkOrCopy(string source, string dest)
     {
-        if (!CreateHardLinkW(dest, source, IntPtr.Zero))
+        // Windows allows symbolic links only to administrators and in developer mode, so it gets a hard link.
+        if (!OperatingSystem.IsWindows())
+            File.CreateSymbolicLink(dest, Path.GetFullPath(source));
+        else if (!CreateHardLinkW(dest, source, IntPtr.Zero))
             File.Copy(source, dest); // cross-volume, or a filesystem without hard-link support
     }
 

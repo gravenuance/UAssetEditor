@@ -7,7 +7,7 @@ using UAssetEditor.Core.Games;
 
 namespace UAssetEditor.Mcp.Tools;
 
-/// <summary>Tools that look inside .pak and IoStore archives without changing them. Windows only: they run the bundled pak worker and retoc.</summary>
+/// <summary>Tools that look inside .pak and IoStore archives without changing them. Windows and x64 Linux only: they run the bundled pak worker and retoc.</summary>
 [McpServerToolType]
 internal sealed class ArchiveReadTools(MappingsStore store)
 {
@@ -15,14 +15,14 @@ internal sealed class ArchiveReadTools(MappingsStore store)
     private const int MaxEntries = 5000;
 
     [McpServerTool(Name = "pak_info", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
-    [Description("Reads a .pak's header: its mount point and format version. Windows only.")]
+    [Description("Reads a .pak's header: its mount point and format version. Windows and x64 Linux only.")]
     public async Task<PakInfoResult> PakInfoAsync(
         [Description("Absolute path of the .pak.")] string pak,
         [Description(ToolParams.Game)] string? game = null,
         [Description(ToolParams.AesKey)] string? aesKey = null,
         CancellationToken cancellationToken = default)
     {
-        ToolRuntime.RequireWindows("pak_info");
+        ToolRuntime.RequireNativeTools("pak_info");
         var path = ToolPaths.ExistingFile(pak, nameof(pak), ".pak");
         var settings = OpenSettings.Create(store, game, null, null, aesKey: aesKey);
         var key = settings.AesKey;
@@ -33,7 +33,7 @@ internal sealed class ArchiveReadTools(MappingsStore store)
     }
 
     [McpServerTool(Name = "pak_list", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
-    [Description("Lists the entries of a .pak, sorted, optionally only those whose path contains filter, and marks the .uasset entries. A real game pak holds hundreds of thousands of entries: pass a filter, and read matched and truncated. Windows only." + Untrusted.Note)]
+    [Description("Lists the entries of a .pak, sorted, optionally only those whose path contains filter, and marks the .uasset entries. A real game pak holds hundreds of thousands of entries: pass a filter, and read matched and truncated. Windows and x64 Linux only." + Untrusted.Note)]
     public async Task<PakListResult> PakListAsync(
         [Description("Absolute path of the .pak.")] string pak,
         [Description("Only entries whose path contains this text (case-insensitive).")] string? filter = null,
@@ -42,7 +42,7 @@ internal sealed class ArchiveReadTools(MappingsStore store)
         [Description(ToolParams.AesKey)] string? aesKey = null,
         CancellationToken cancellationToken = default)
     {
-        ToolRuntime.RequireWindows("pak_list");
+        ToolRuntime.RequireNativeTools("pak_list");
         ToolInput.InRange(maxResults, 1, MaxEntries, nameof(maxResults));
         var path = ToolPaths.ExistingFile(pak, nameof(pak), ".pak");
         var contains = ToolInput.Optional(filter, nameof(filter), 300);
@@ -66,7 +66,7 @@ internal sealed class ArchiveReadTools(MappingsStore store)
     }
 
     [McpServerTool(Name = "iostore_list", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
-    [Description("Lists the chunk paths of an IoStore .utoc container through retoc, optionally only those containing filter. Use it to find the exact entry path to_legacy's filter expects. Windows only." + Untrusted.Note)]
+    [Description("Lists the chunk paths of an IoStore .utoc container through retoc, optionally only those containing filter. Use it to find the exact entry path to_legacy's filter expects. Windows and x64 Linux only." + Untrusted.Note)]
     public async Task<IoStoreListResult> IoStoreListAsync(
         [Description("Absolute path of the .utoc.")] string utoc,
         [Description("Only entries whose path contains this text (case-insensitive).")] string? filter = null,
@@ -75,7 +75,7 @@ internal sealed class ArchiveReadTools(MappingsStore store)
         [Description(ToolParams.AesKey)] string? aesKey = null,
         CancellationToken cancellationToken = default)
     {
-        ToolRuntime.RequireWindows("iostore_list");
+        ToolRuntime.RequireNativeTools("iostore_list");
         ToolInput.InRange(maxResults, 1, MaxEntries, nameof(maxResults));
         var path = ToolPaths.ExistingFile(utoc, nameof(utoc), ".utoc");
         var contains = ToolInput.Optional(filter, nameof(filter), 300);

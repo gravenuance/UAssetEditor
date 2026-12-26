@@ -131,15 +131,14 @@ internal static class NativeError
 
 public class PakBuilder : SafeHandleZeroOrMinusOneIsInvalid
 {
-    private const string NativeLibraryFile = "repak_bind.dll";
-    private const string NativeLibraryResource = "UAssetAPI.repak_bind.dll.gz";
+    private static readonly string NativeLibraryFile = OperatingSystem.IsWindows() ? "repak_bind.dll" : "librepak_bind.so";
+    private static readonly string NativeLibraryResource = "UAssetAPI." + NativeLibraryFile + ".gz";
 
-    private static void RequireWindows()
+    private static void RequireSupportedPlatform()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            throw new PlatformNotSupportedException("Reading and writing paks is supported on Windows only: this build embeds the Windows repak_bind.dll and no native library for " + RuntimeInformation.OSDescription + ".");
-        }
+        if (OperatingSystem.IsWindows() || (OperatingSystem.IsLinux() && RuntimeInformation.ProcessArchitecture == Architecture.X64)) return;
+
+        throw new PlatformNotSupportedException("Reading and writing paks is supported on Windows and 64-bit x86 Linux only: this build embeds no native library for " + RuntimeInformation.OSDescription + " (" + RuntimeInformation.ProcessArchitecture + ").");
     }
 
     /// <summary>
@@ -152,15 +151,9 @@ public class PakBuilder : SafeHandleZeroOrMinusOneIsInvalid
     /// </summary>
     private static void EnsureNativeLibraryCurrent()
     {
-        RequireWindows();
+        RequireSupportedPlatform();
         var outPath = Path.Combine(AppContext.BaseDirectory, NativeLibraryFile);
-        var resourceName = NativeLibraryResource;
-
-        using var resource = typeof(PropertyData).Assembly.GetManifestResourceStream(resourceName)
-            ?? throw new DllNotFoundException("Failed to find resource: " + resourceName);
-        using var gzipStream = new GZipStream(resource, CompressionMode.Decompress);
-        using var embedded = new MemoryStream();
-        gzipStream.CopyTo(embedded);
+        using var embedded = ReadEmbeddedLibrary();
 
         // Size is enough to catch a rebuild and costs one stat; a hash would reread the whole
         // file on every construction for no practical gain.
@@ -168,7 +161,7 @@ public class PakBuilder : SafeHandleZeroOrMinusOneIsInvalid
 
         try
         {
-            File.WriteAllBytes(outPath, embedded.ToArray());
+            WriteLibrary(outPath, embedded);
         }
         catch (IOException)
         {
@@ -177,6 +170,35 @@ public class PakBuilder : SafeHandleZeroOrMinusOneIsInvalid
         }
         catch (UnauthorizedAccessException)
         {
+        }
+    }
+
+    private static MemoryStream ReadEmbeddedLibrary()
+    {
+        using var resource = typeof(PropertyData).Assembly.GetManifestResourceStream(NativeLibraryResource)
+            ?? throw new DllNotFoundException("Failed to find resource: " + NativeLibraryResource);
+        using var gzipStream = new GZipStream(resource, CompressionMode.Decompress);
+        var embedded = new MemoryStream();
+        gzipStream.CopyTo(embedded);
+        return embedded;
+    }
+
+    /// <summary>
+    /// Moves a finished copy into place. Linux lets a library be overwritten while another process has it
+    /// mapped, which would crash that process; a move leaves it the old file.
+    /// </summary>
+    private static void WriteLibrary(string outPath, MemoryStream library)
+    {
+        var partial = outPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllBytes(partial, library.ToArray());
+            File.Move(partial, outPath, overwrite: true);
+        }
+        catch
+        {
+            File.Delete(partial);
+            throw;
         }
     }
 
@@ -193,23 +215,9 @@ public class PakBuilder : SafeHandleZeroOrMinusOneIsInvalid
             {
                 // extract dll if needed
                 string outPath = Path.Combine(AppContext.BaseDirectory, NativeLibraryFile);
-                string resourceName = NativeLibraryResource;
-                using (var resource = typeof(PropertyData).Assembly.GetManifestResourceStream(resourceName))
+                using (var embedded = ReadEmbeddedLibrary())
                 {
-                    if (resource != null)
-                    {
-                        using (var file = new FileStream(outPath, FileMode.Create, FileAccess.Write))
-                        {
-                            using (var gzipStream = new GZipStream(resource, CompressionMode.Decompress))
-                            {
-                                gzipStream.CopyTo(file);
-                            }
-                        }
-                    }
-                    else
-                    {
-                        throw new DllNotFoundException("Failed to find resource: " + resourceName);
-                    }
+                    WriteLibrary(outPath, embedded);
                 }
 
                 NativeLibrary.Load(outPath);

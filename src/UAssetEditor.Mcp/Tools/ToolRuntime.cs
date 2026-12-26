@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using ModelContextProtocol;
 
 namespace UAssetEditor.Mcp.Tools;
@@ -8,11 +9,12 @@ internal static class ToolRuntime
     // Every pak call shares one worker process and one pipe, which cannot interleave two requests.
     private static readonly SemaphoreSlim PakWorkerGate = new(1, 1);
 
-    /// <summary>The pak worker, retoc and Oodle are Windows builds; the asset tools do not need them.</summary>
-    public static void RequireWindows(string tool)
+    /// <summary>The pak worker and retoc are built for Windows and 64-bit x86 Linux; the asset tools do not need them.</summary>
+    public static void RequireNativeTools(string tool)
     {
-        if (!OperatingSystem.IsWindows())
-            throw new McpException($"{tool} needs Windows: the pak worker, retoc and Oodle it relies on are Windows-only.");
+        if (OperatingSystem.IsWindows() || (OperatingSystem.IsLinux() && RuntimeInformation.ProcessArchitecture == Architecture.X64)) return;
+
+        throw new McpException($"{tool} needs Windows or 64-bit x86 Linux: the pak worker and retoc it relies on are built only for those.");
     }
 
     /// <summary>Runs <paramref name="work"/> while holding the pak worker, one call at a time.</summary>

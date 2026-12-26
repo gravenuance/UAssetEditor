@@ -31,7 +31,7 @@ public sealed partial class PakWorkerProcess : IDisposable
     /// <summary>How long stopping a worker waits for the killed process to end before logging and moving on.</summary>
     private static readonly TimeSpan ExitTimeout = TimeSpan.FromSeconds(10);
 
-    private const string EmbeddedResourceName = "UAssetEditor.PakWorker.exe";
+    private static readonly string EmbeddedResourceName = EmbeddedToolLocator.ExecutableName("UAssetEditor.PakWorker");
     private const string EnvVarOverride = "UASSETEDITOR_PAKWORKER_PATH";
 
     /// <summary>The default worker, reused for the app's (or test process's) whole session; every direct repak touchpoint (PakAssetSource, PakMountPointReader, PakPacker, PakRepacker) shares it unless it needs a DLL of its own.</summary>

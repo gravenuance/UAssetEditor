@@ -12,7 +12,7 @@ using UAssetEditor.Tooling;
 namespace UAssetEditor.Mcp.Tools;
 
 /// <summary>Tools that write archives or loose files from .pak and IoStore containers. Every one refuses to replace an
-/// existing output unless told to. Windows only: they run the bundled pak worker and retoc.</summary>
+/// existing output unless told to. Windows and x64 Linux only: they run the bundled pak worker and retoc.</summary>
 [McpServerToolType]
 internal sealed partial class ArchiveWriteTools(MappingsStore store, ILogger<ArchiveWriteTools> logger)
 {
@@ -25,7 +25,7 @@ internal sealed partial class ArchiveWriteTools(MappingsStore store, ILogger<Arc
     private static readonly string[] RivalsPackSwitches = ["obfuscate", "kawaiiPhysics", "patchDefaultHiddenMats", "defaultHiddenMaterialBitmaps"];
 
     [McpServerTool(Name = "unpack_pak", ReadOnly = false, Idempotent = true, Destructive = true, OpenWorld = false)]
-    [Description("Extracts the entries of a .pak whose path contains filter into a folder, keeping their internal paths. The filter is required because a real game pak holds tens of GB and hundreds of thousands of entries: find the exact entry path with pak_list first. Refuses to extract more than maxFiles entries, and to overwrite an existing file unless overwrite is true. Entries compressed with Oodle may first download that library, once. Progress is reported. Windows only." + Untrusted.Note)]
+    [Description("Extracts the entries of a .pak whose path contains filter into a folder, keeping their internal paths. The filter is required because a real game pak holds tens of GB and hundreds of thousands of entries: find the exact entry path with pak_list first. Refuses to extract more than maxFiles entries, and to overwrite an existing file unless overwrite is true. Entries compressed with Oodle may first download that library, once. Progress is reported. Windows and x64 Linux only." + Untrusted.Note)]
     public async Task<UnpackResult> UnpackPakAsync(
         [Description("Absolute path of the .pak.")] string pak,
         [Description("Absolute path of the folder to extract into; created if missing.")] string destination,
@@ -37,7 +37,7 @@ internal sealed partial class ArchiveWriteTools(MappingsStore store, ILogger<Arc
         IProgress<ProgressNotificationValue>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        ToolRuntime.RequireWindows("unpack_pak");
+        ToolRuntime.RequireNativeTools("unpack_pak");
         var path = ToolPaths.ExistingFile(pak, nameof(pak), ".pak");
         var contains = ToolInput.Required(filter, nameof(filter), 300);
         ToolInput.InRange(maxFiles, 1, MaxUnpackFiles, nameof(maxFiles));
@@ -73,7 +73,7 @@ internal sealed partial class ArchiveWriteTools(MappingsStore store, ILogger<Arc
     }
 
     [McpServerTool(Name = "pack", ReadOnly = false, Idempotent = false, Destructive = true, OpenWorld = false)]
-    [Description("Builds a new archive from a loose folder: a legacy .pak when output ends in .pak, or an IoStore .utoc/.ucas pair through retoc when it ends in .utoc (which needs a UE4.25+ engine version). The source folder is never modified. Refuses to replace an existing output unless overwrite is true. For Marvel Rivals (game rivals), name the .utoc like retoc-rivals does (<mod>_9999999_P.utoc), since the name sets the container ID. Progress is reported. Windows only.")]
+    [Description("Builds a new archive from a loose folder: a legacy .pak when output ends in .pak, or an IoStore .utoc/.ucas pair through retoc when it ends in .utoc (which needs a UE4.25+ engine version). The source folder is never modified. Refuses to replace an existing output unless overwrite is true. For Marvel Rivals (game rivals), name the .utoc like retoc-rivals does (<mod>_9999999_P.utoc), since the name sets the container ID. Progress is reported. Windows and x64 Linux only.")]
     public async Task<PackResult> PackAsync(
         [Description("Absolute path of the folder to pack.")] string sourceFolder,
         [Description("Absolute path of the .pak or .utoc to write; its folder is created if missing.")] string output,
@@ -92,7 +92,7 @@ internal sealed partial class ArchiveWriteTools(MappingsStore store, ILogger<Arc
         IProgress<ProgressNotificationValue>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        ToolRuntime.RequireWindows("pack");
+        ToolRuntime.RequireNativeTools("pack");
         var source = ToolPaths.ExistingFolder(sourceFolder, nameof(sourceFolder));
         var target = ToolPaths.NewFile(output, nameof(output), overwrite, ".pak", ".utoc");
         var isIoStore = string.Equals(Path.GetExtension(target), ".utoc", StringComparison.OrdinalIgnoreCase);
@@ -204,7 +204,7 @@ internal sealed partial class ArchiveWriteTools(MappingsStore store, ILogger<Arc
     }
 
     [McpServerTool(Name = "to_legacy", ReadOnly = false, Idempotent = false, Destructive = true, OpenWorld = false)]
-    [Description("Converts an IoStore .utoc to legacy format through retoc, into a loose folder or a .pak (when output ends in .pak): every entry, or only the comma-separated entry paths in filter (find them with iostore_list). Imports resolve through the enclosing Paks folder, or paks for a container outside it. Refuses to write into a non-empty folder or over an existing .pak unless overwrite is true. Windows only.")]
+    [Description("Converts an IoStore .utoc to legacy format through retoc, into a loose folder or a .pak (when output ends in .pak): every entry, or only the comma-separated entry paths in filter (find them with iostore_list). Imports resolve through the enclosing Paks folder, or paks for a container outside it. Refuses to write into a non-empty folder or over an existing .pak unless overwrite is true. Windows and x64 Linux only.")]
     public async Task<ConvertResult> ToLegacyAsync(
         [Description("Absolute path of the .utoc.")] string utoc,
         [Description("Absolute path of the folder, or of the .pak, to write.")] string output,
@@ -217,7 +217,7 @@ internal sealed partial class ArchiveWriteTools(MappingsStore store, ILogger<Arc
         [Description(ToolParams.AesKey)] string? aesKey = null,
         CancellationToken cancellationToken = default)
     {
-        ToolRuntime.RequireWindows("to_legacy");
+        ToolRuntime.RequireNativeTools("to_legacy");
         var container = ToolPaths.ExistingFile(utoc, nameof(utoc), ".utoc");
         var target = ToolPaths.Absolute(output, nameof(output));
         var filters = ToolInput.Optional(filter, nameof(filter), 20_000)
@@ -235,7 +235,7 @@ internal sealed partial class ArchiveWriteTools(MappingsStore store, ILogger<Arc
     }
 
     [McpServerTool(Name = "repack", ReadOnly = false, Idempotent = false, Destructive = true, OpenWorld = false)]
-    [Description("Rebuilds a .pak into a new .pak, optionally applying a rule set's edits to its assets first. Never changes the source pak, and refuses to replace an existing output unless overwrite is true. If any asset's edit fails nothing is repacked; assets that cannot be opened are packed unchanged. The rebuild itself cannot be cancelled once started. Progress is reported while the rule set runs. Windows only.")]
+    [Description("Rebuilds a .pak into a new .pak, optionally applying a rule set's edits to its assets first. Never changes the source pak, and refuses to replace an existing output unless overwrite is true. If any asset's edit fails nothing is repacked; assets that cannot be opened are packed unchanged. The rebuild itself cannot be cancelled once started. Progress is reported while the rule set runs. Windows and x64 Linux only.")]
     public async Task<RepackResult> RepackAsync(
         [Description("Absolute path of the source .pak.")] string pak,
         [Description("Absolute path of the new .pak to write.")] string output,
@@ -248,7 +248,7 @@ internal sealed partial class ArchiveWriteTools(MappingsStore store, ILogger<Arc
         IProgress<ProgressNotificationValue>? progress = null,
         CancellationToken cancellationToken = default)
     {
-        ToolRuntime.RequireWindows("repack");
+        ToolRuntime.RequireNativeTools("repack");
         var path = ToolPaths.ExistingFile(pak, nameof(pak), ".pak");
         var target = ToolPaths.NewFile(output, nameof(output), overwrite, ".pak");
         OutputPaths.RefuseSame(path, target, nameof(pak), nameof(output));
