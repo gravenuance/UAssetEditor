@@ -28,7 +28,7 @@ public sealed class CleanWorkerFolder : IDisposable
         var sourceFolder = Path.GetDirectoryName(source)!;
         foreach (var file in Directory.EnumerateFiles(sourceFolder, "*", SearchOption.AllDirectories))
         {
-            if (Path.GetFileName(file).StartsWith("oo2core_", StringComparison.OrdinalIgnoreCase)) continue;
+            if (Path.GetFileName(file).Contains("oo2core", StringComparison.OrdinalIgnoreCase)) continue;
             var target = Path.Combine(_folder, Path.GetRelativePath(sourceFolder, file));
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Copy(file, target);
@@ -112,12 +112,12 @@ public sealed class PakWorkerOodleTests : IClassFixture<CleanWorkerFolder>, IDis
         return await Assert.ThrowsAsync<InvalidOperationException>(() => reader.ReadEntryAsync("Foo.uasset", TestContext.Current.CancellationToken));
     }
 
-    private static string CouldNotLoad(string dll) => $"Could not load {dll}. Use a 64-bit oo2core_*_win64.dll.";
+    private static string CouldNotLoad(string dll) => $"Could not load {dll}. Use a 64-bit {TestOodle.Pattern}.";
 
     [Fact]
     public async Task Worker_WhenTheVariableIsRelative_IsStartedWithoutIt()
     {
-        Environment.SetEnvironmentVariable(OodleLibrary.EnvironmentVariable, "oo2core_9_win64.dll");
+        Environment.SetEnvironmentVariable(OodleLibrary.EnvironmentVariable, TestOodle.File(9));
 
         var (_, variable) = await StateAsync(_worker);
 
@@ -146,7 +146,7 @@ public sealed class PakWorkerOodleTests : IClassFixture<CleanWorkerFolder>, IDis
     [Fact]
     public async Task Worker_WhenTheVariableNamesAnExistingDll_IsStartedWithThatPath()
     {
-        var file = AbsentDll("oo2core_9_win64.dll");
+        var file = AbsentDll(TestOodle.File(9));
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
         await File.WriteAllBytesAsync(file, [0], TestContext.Current.CancellationToken);
         try
@@ -201,13 +201,13 @@ public sealed class PakWorkerOodleTests : IClassFixture<CleanWorkerFolder>, IDis
 
         var ex = await ReadFailureAsync(reader);
 
-        Assert.Equal("Oodle DLL not found. Point REPAK_OODLE_DLL at the game's oo2core_*_win64.dll.", ex.Message);
+        Assert.Equal($"Oodle DLL not found. Point REPAK_OODLE_DLL at the game's {TestOodle.Pattern}.", ex.Message);
     }
 
     [Fact]
     public async Task ReadEntry_ForAPakWhoseDllIsOtherThanTheWorkers_ReadsOnAWorkerOfItsOwn()
     {
-        var dll = AbsentDll("oo2core_9_win64.dll");
+        var dll = AbsentDll(TestOodle.File(9));
         using var pak = new TempPak(OodlePaks.CreateOodleMarked());
         var before = await StateAsync(_worker);
 
@@ -227,8 +227,8 @@ public sealed class PakWorkerOodleTests : IClassFixture<CleanWorkerFolder>, IDis
     [Fact]
     public async Task ReadEntry_ForAnotherDll_UsesAnotherWorkerAndLeavesTheFirstOnesAlone()
     {
-        var first = AbsentDll("oo2core_9_win64.dll");
-        var second = AbsentDll("oo2core_7_win64.dll");
+        var first = AbsentDll(TestOodle.File(9));
+        var second = AbsentDll(TestOodle.File(7));
         using var pakA = new TempPak(OodlePaks.CreateOodleMarked());
         using var pakB = new TempPak(OodlePaks.CreateOodleMarked());
         using (var readerA = new PakReaderHandle(_worker, pakA.Path, null, _ => new OodleLookup(first)))
@@ -250,7 +250,7 @@ public sealed class PakWorkerOodleTests : IClassFixture<CleanWorkerFolder>, IDis
     [Fact]
     public async Task ReadEntry_ForTheDllItsWorkerWasStartedWith_DoesNotStartAnotherWorker()
     {
-        var dll = AbsentDll("oo2core_9_win64.dll");
+        var dll = AbsentDll(TestOodle.File(9));
         using var pak = new TempPak(OodlePaks.CreateOodleMarked());
         using var reader = new PakReaderHandle(_worker, pak.Path, null, _ => new OodleLookup(dll));
         await ReadFailureAsync(reader);
@@ -277,7 +277,7 @@ public sealed class PakWorkerOodleTests : IClassFixture<CleanWorkerFolder>, IDis
             await writer.WriteFileAsync("Bar.uasset", Encoding.UTF8.GetBytes("bar"), TestContext.Current.CancellationToken);
             var before = await StateAsync(_worker);
 
-            using (var oodleReader = new PakReaderHandle(_worker, oodle.Path, null, _ => new OodleLookup(AbsentDll("oo2core_9_win64.dll"))))
+            using (var oodleReader = new PakReaderHandle(_worker, oodle.Path, null, _ => new OodleLookup(AbsentDll(TestOodle.File(9)))))
             {
                 await ReadFailureAsync(oodleReader);
             }
@@ -297,8 +297,8 @@ public sealed class PakWorkerOodleTests : IClassFixture<CleanWorkerFolder>, IDis
     [Fact]
     public async Task Worker_AfterACrash_IsRestartedWithTheCurrentVariableNotAnEarlierFailedPath()
     {
-        var failed = AbsentDll("oo2core_9_win64.dll");
-        var valid = AbsentDll("oo2core_8_win64.dll");
+        var failed = AbsentDll(TestOodle.File(9));
+        var valid = AbsentDll(TestOodle.File(8));
         Directory.CreateDirectory(Path.GetDirectoryName(valid)!);
         await File.WriteAllBytesAsync(valid, [0], TestContext.Current.CancellationToken);
         try
@@ -351,7 +351,7 @@ public sealed class PakWorkerOodleTests : IClassFixture<CleanWorkerFolder>, IDis
     [Fact]
     public async Task ReadEntry_AfterAFailedSearch_FindsADllThatAppearedMeanwhile()
     {
-        var dll = AbsentDll("oo2core_9_win64.dll");
+        var dll = AbsentDll(TestOodle.File(9));
         var present = false;
         using var pak = new TempPak(OodlePaks.CreateOodleMarked());
         using var reader = new PakReaderHandle(_worker, pak.Path, null, _ => present ? new OodleLookup(dll) : OodleLibrary.NotFound);
@@ -387,7 +387,7 @@ public sealed class PakWorkerOodleTests : IClassFixture<CleanWorkerFolder>, IDis
 
         var ex = await ReadFailureAsync(reader);
 
-        Assert.Equal("Oodle could not be downloaded: the server answered 404. Try again later, or point REPAK_OODLE_DLL at an oo2core_*_win64.dll.", ex.Message);
+        Assert.Equal($"Oodle could not be downloaded: the server answered 404. Try again later, or point REPAK_OODLE_DLL at your own {TestOodle.Pattern}.", ex.Message);
     }
 
     [Theory]

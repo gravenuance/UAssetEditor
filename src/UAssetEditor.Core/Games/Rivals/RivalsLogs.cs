@@ -5,9 +5,12 @@ namespace UAssetEditor.Core.Games.Rivals;
 /// <summary>Where Marvel Rivals writes its logs, and what they say about the installed game.</summary>
 public static class RivalsLogs
 {
-    /// <summary><c>%LOCALAPPDATA%\Marvel\Saved\Logs</c>.</summary>
-    public static string DefaultDirectory { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Marvel", "Saved", "Logs");
+    /// <summary><c>%LOCALAPPDATA%\Marvel\Saved\Logs</c>; on Linux the same folder in the game's Proton prefix.</summary>
+    public static string DefaultDirectory { get; } = Path.Combine(
+        OperatingSystem.IsLinux()
+            ? RivalsProtonPrefix.LocalAppData(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))
+            : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "Marvel", "Saved", "Logs");
 
     /// <summary>The most recently written <c>*.log</c> in <paramref name="directory"/>, or null when there is none.</summary>
     public static string? Newest(string directory)
