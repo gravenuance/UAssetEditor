@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-26
+
 ### Added
 - Oodle-compressed `.pak` entries (Days Gone, legacy UE4 paks) can be read without supplying a DLL: when neither `REPAK_OODLE_DLL` nor the game has one, Oodle 2.9.10 is downloaded once into the cache folder and checked against a known SHA-256 (README, "Oodle-compressed paks"; `docs/adr/0002-download-oodle-as-a-last-resort.md`).
 
@@ -274,7 +276,8 @@ All notable changes to this project are documented here.
 - Test suite migrated from xUnit v2 + VSTest to xUnit v3 on Microsoft.Testing.Platform.
 - Release builds now treat warnings as errors.
 
-[Unreleased]: https://github.com/gravenuance/UAssetEditor/compare/v1.12.0...HEAD
+[Unreleased]: https://github.com/gravenuance/UAssetEditor/compare/v1.13.0...HEAD
+[1.13.0]: https://github.com/gravenuance/UAssetEditor/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/gravenuance/UAssetEditor/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/gravenuance/UAssetEditor/compare/v1.10.0...v1.11.0
 [1.10.0]: https://github.com/gravenuance/UAssetEditor/compare/v1.9.0...v1.10.0
