@@ -2,9 +2,9 @@ using System.Runtime.InteropServices;
 
 namespace UAssetEditor.Core.Tests;
 
-/// <summary>Real links on a real volume: the checks are about what Windows resolves, which no fake reproduces. The link
-/// kinds that need no privilege are used (junction, hard link, 8.3 short name); they are Windows features, so on another
-/// system there is nothing to test.</summary>
+/// <summary>Real links on a real volume: the checks are about what the system resolves, which no fake reproduces. The link
+/// kinds that need no privilege are used (<see cref="TestLinks"/>). 8.3 short names, letter case and <c>\\?\</c> spellings
+/// are Windows features, so their tests do nothing on another system.</summary>
 public sealed class FinalPathsTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "UAssetEditorTest_FinalPaths_" + Guid.NewGuid().ToString("N"));
@@ -22,11 +22,10 @@ public sealed class FinalPathsTests : IDisposable
     [Fact]
     public void Resolve_FollowsAJunctionInTheMiddleOfAPath()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var real = Path.Combine(_dir, "real");
         Directory.CreateDirectory(Path.Combine(real, "sub"));
         var link = Path.Combine(_dir, "link");
-        _links.MakeJunction(link, real);
+        _links.MakeFolderLink(link, real);
 
         var viaLink = FinalPaths.Resolve(Path.Combine(link, "sub", "a.pak"));
 
@@ -65,11 +64,10 @@ public sealed class FinalPathsTests : IDisposable
     [Fact]
     public void SameFile_SeesThroughAJunction()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var real = Path.Combine(_dir, "real");
         Directory.CreateDirectory(real);
         var link = Path.Combine(_dir, "link");
-        _links.MakeJunction(link, real);
+        _links.MakeFolderLink(link, real);
         File.WriteAllText(Path.Combine(real, "a.pak"), "x");
 
         Assert.True(FinalPaths.SameFile(Path.Combine(real, "a.pak"), Path.Combine(link, "a.pak")));
@@ -91,7 +89,6 @@ public sealed class FinalPathsTests : IDisposable
     [Fact]
     public void SameFile_SeesAHardLinkAsTheSameFile_ButNotACopy()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var original = Path.Combine(_dir, "a.pak");
         File.WriteAllText(original, "x");
         var hardLink = Path.Combine(_dir, "b.pak");
@@ -106,12 +103,11 @@ public sealed class FinalPathsTests : IDisposable
     [Fact]
     public void IsInside_ChecksTheResolvedPaths_AndNotALookalikeSibling()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var folder = Path.Combine(_dir, "mod");
         var outside = Path.Combine(_dir, "elsewhere");
         Directory.CreateDirectory(folder);
         Directory.CreateDirectory(outside);
-        _links.MakeJunction(Path.Combine(outside, "into"), folder);
+        _links.MakeFolderLink(Path.Combine(outside, "into"), folder);
 
         Assert.True(FinalPaths.IsInside(Path.Combine(outside, "into", "out.pak"), folder));
         Assert.False(FinalPaths.IsInside(Path.Combine(_dir, "mod2", "out.pak"), folder));
@@ -119,29 +115,8 @@ public sealed class FinalPathsTests : IDisposable
     }
 
     [Fact]
-    public void ReachesInto_SeesAFileOutsideThatIsAHardLinkToOneInside_WhichIsInsideDoesNot()
-    {
-        if (!OperatingSystem.IsWindows()) return;
-        var folder = Path.Combine(_dir, "src");
-        var outside = Path.Combine(_dir, "out");
-        Directory.CreateDirectory(folder);
-        Directory.CreateDirectory(outside);
-        File.WriteAllText(Path.Combine(folder, "y.pak"), "x");
-        TestLinks.MakeHardLink(Path.Combine(outside, "x.pak"), Path.Combine(folder, "y.pak"));
-        File.WriteAllText(Path.Combine(outside, "z.pak"), "x");
-        TestLinks.MakeHardLink(Path.Combine(outside, "w.pak"), Path.Combine(outside, "z.pak"));
-
-        Assert.True(FinalPaths.ReachesInto(Path.Combine(outside, "x.pak"), folder));
-        Assert.False(FinalPaths.ReachesInto(Path.Combine(outside, "w.pak"), folder));
-        Assert.False(FinalPaths.ReachesInto(Path.Combine(outside, "new.pak"), folder));
-        Assert.True(FinalPaths.ReachesInto(Path.Combine(folder, "new.pak"), folder));
-        Assert.False(FinalPaths.IsInside(Path.Combine(outside, "x.pak"), folder));
-    }
-
-    [Fact]
     public void FileKey_IsSharedByHardLinks_ButNotByACopyOrAMissingFile()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var original = Path.Combine(_dir, "a.pak");
         File.WriteAllText(original, "x");
         var hardLink = Path.Combine(_dir, "b.pak");
@@ -166,11 +141,10 @@ public sealed class FinalPathsTests : IDisposable
     [Fact]
     public void IsInside_FollowsALinkWhoseTargetIsMissing_InsteadOfTrustingItsName()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var destination = Path.Combine(_dir, "dest");
         Directory.CreateDirectory(destination);
         var link = Path.Combine(destination, "Content");
-        _links.MakeJunction(link, Path.Combine(_dir, "outside", "missing"));
+        _links.MakeFolderLink(link, Path.Combine(_dir, "outside", "missing"));
 
         // A write through the link lands outside the destination once its target appears.
         Assert.False(FinalPaths.IsInside(Path.Combine(link, "a.uasset"), destination));
@@ -386,7 +360,7 @@ public sealed class FinalPathsTests : IDisposable
         if (!OperatingSystem.IsWindows()) return;
         Directory.CreateDirectory(Path.Combine(_dir, "outside"));
         var link = Path.Combine(_dir, "link");
-        _links.MakeJunction(link, Path.Combine(_dir.ToUpperInvariant(), "OUTSIDE", "missing"));
+        _links.MakeFolderLink(link, Path.Combine(_dir.ToUpperInvariant(), "OUTSIDE", "missing"));
 
         var resolved = FinalPaths.Resolve(Path.Combine(link, "a.uasset"));
 

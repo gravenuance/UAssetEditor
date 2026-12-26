@@ -31,7 +31,7 @@ public sealed partial class PakWorkerProcess : IDisposable
     /// <summary>How long stopping a worker waits for the killed process to end before logging and moving on.</summary>
     private static readonly TimeSpan ExitTimeout = TimeSpan.FromSeconds(10);
 
-    private const string EmbeddedResourceName = "UAssetEditor.PakWorker.exe";
+    private static readonly string EmbeddedResourceName = EmbeddedToolLocator.ExecutableName("UAssetEditor.PakWorker");
     private const string EnvVarOverride = "UASSETEDITOR_PAKWORKER_PATH";
 
     /// <summary>The default worker, reused for the app's (or test process's) whole session; every direct repak touchpoint (PakAssetSource, PakMountPointReader, PakPacker, PakRepacker) shares it unless it needs a DLL of its own.</summary>
@@ -43,7 +43,7 @@ public sealed partial class PakWorkerProcess : IDisposable
 #pragma warning restore CA2213
     private readonly string? _fixedOodlePath;
     private readonly PakWorkerProcess _root;
-    private readonly ConcurrentDictionary<string, PakWorkerProcess> _byOodlePath = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, PakWorkerProcess> _byOodlePath = new(FinalPaths.PathComparer);
 #pragma warning disable CA2213 // Dispose detaches it and disposes it after the shared exit wait, which the analyzer cannot follow
     private Process? _process;
 #pragma warning restore CA2213
@@ -161,8 +161,8 @@ public sealed partial class PakWorkerProcess : IDisposable
         ArgumentException.ThrowIfNullOrWhiteSpace(oodlePath);
         ObjectDisposedException.ThrowIf(_root.IsDisposed, this);
 
-        if (string.Equals(OodleLibraryPath, oodlePath, StringComparison.OrdinalIgnoreCase)) return this;
-        if (string.Equals(_root.OodleLibraryPath, oodlePath, StringComparison.OrdinalIgnoreCase)) return _root;
+        if (string.Equals(OodleLibraryPath, oodlePath, FinalPaths.PathComparison)) return this;
+        if (string.Equals(_root.OodleLibraryPath, oodlePath, FinalPaths.PathComparison)) return _root;
 
         var worker = _root._byOodlePath.GetOrAdd(oodlePath, static (path, root) => new PakWorkerProcess(root, path), _root);
         if (_root.IsDisposed)

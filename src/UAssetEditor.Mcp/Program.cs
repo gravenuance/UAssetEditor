@@ -98,7 +98,7 @@ static string HelpText() => $"""
     Read tools: list_exports, list_imports, get_tree, dump_export, search_assets, preview_edit, preview_ruleset,
     pak_info, pak_list, iostore_list, usmap_list, game_log_summary.
     Tools that write: edit_asset, apply_ruleset, unpack_pak, pack, to_legacy, repack, usmap_add.
-    The pak and IoStore tools need Windows; the asset tools run anywhere.
+    The pak and IoStore tools need Windows or x64 Linux; the asset tools run anywhere.
 
     Environment: UASSETEDITOR_CACHE_DIR (logs and the extracted helper tools), UASSETEDITOR_MAPPINGS_DIR (the usmap store),
     {McpLogging.LevelVariable} (Information, Warning or Error). Logs go to <cache>/Logs/Mcp.

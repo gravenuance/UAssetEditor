@@ -170,7 +170,6 @@ public class PakUnpackerTests
     {
         // A junction already inside the destination (planted, or left by an earlier extraction) would send the entry's
         // folder, and the file in it, to wherever the junction points. A lexical prefix check cannot see that.
-        if (!OperatingSystem.IsWindows()) return;
         var pakPath = TestPaks.CreatePak(new Dictionary<string, byte[]>
         {
             ["Content/Foo.uasset"] = Encoding.UTF8.GetBytes("foo"),
@@ -183,7 +182,7 @@ public class PakUnpackerTests
         Directory.CreateDirectory(destination);
         Directory.CreateDirectory(outside);
         using var links = new TestLinks();
-        links.MakeJunction(Path.Combine(destination, "Content"), outside);
+        links.MakeFolderLink(Path.Combine(destination, "Content"), outside);
 
         try
         {
@@ -208,13 +207,12 @@ public class PakUnpackerTests
     public void Unpack_WhenTheDestinationItselfIsReachedThroughAJunction_StillWritesThere()
     {
         // The caller chose that folder, links and all; only a link met below it is suspect.
-        if (!OperatingSystem.IsWindows()) return;
         var pakPath = TestPaks.CreatePak(new Dictionary<string, byte[]> { ["Content/Foo.uasset"] = Encoding.UTF8.GetBytes("foo") });
         var root = Path.Combine(Path.GetTempPath(), "UAssetEditorTest_UnpackLinks_" + Guid.NewGuid().ToString("N"));
         var real = Path.Combine(root, "real");
         Directory.CreateDirectory(real);
         using var links = new TestLinks();
-        links.MakeJunction(Path.Combine(root, "alias"), real);
+        links.MakeFolderLink(Path.Combine(root, "alias"), real);
 
         try
         {
@@ -236,13 +234,12 @@ public class PakUnpackerTests
     [Fact]
     public void Unpack_WhenTheDestinationRootCannotBePlaced_RefusesTheWholeUnpack_NotEveryEntry()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var pakPath = TestPaks.CreatePak(new Dictionary<string, byte[]> { ["Content/Foo.uasset"] = Encoding.UTF8.GetBytes("foo") });
         var root = Path.Combine(Path.GetTempPath(), "UAssetEditorTest_UnpackLoop_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         using var links = new TestLinks();
-        links.MakeJunction(Path.Combine(root, "first"), Path.Combine(root, "second"));
-        links.MakeJunction(Path.Combine(root, "second"), Path.Combine(root, "first"));
+        links.MakeFolderLink(Path.Combine(root, "first"), Path.Combine(root, "second"));
+        links.MakeFolderLink(Path.Combine(root, "second"), Path.Combine(root, "first"));
 
         try
         {

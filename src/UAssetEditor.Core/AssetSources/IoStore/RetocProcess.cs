@@ -17,7 +17,7 @@ namespace UAssetEditor.Core.AssetSources.IoStore;
 /// </summary>
 public static partial class RetocProcess
 {
-    private const string EmbeddedResourceName = "retoc.exe";
+    private static readonly string EmbeddedResourceName = EmbeddedToolLocator.ExecutableName("retoc");
     private const string EnvVarOverride = "UASSETEDITOR_RETOC_PATH";
 
     /// <summary>Lists every chunk's path in a .utoc container, without converting anything. Chunks with no real per-package path (e.g. the container's own header) are omitted.</summary>
@@ -248,7 +248,7 @@ public static partial class RetocProcess
         var target = Path.GetFullPath(outputUtoc);
         var folder = Path.GetDirectoryName(target)
             ?? throw new ArgumentException($"{outputUtoc} is not a file path.", nameof(outputUtoc));
-        var owned = new HashSet<string>([target, .. CompanionsOf(target, writesCompanionPak)], StringComparer.OrdinalIgnoreCase);
+        var owned = new HashSet<string>([target, .. CompanionsOf(target, writesCompanionPak)], FinalPaths.PathComparer);
         var staging = Path.Combine(folder, $".{Path.GetFileNameWithoutExtension(target)}.{Guid.NewGuid():N}.partial");
         Directory.CreateDirectory(staging);
         var aside = Path.Combine(staging, "replaced");

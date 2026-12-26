@@ -149,6 +149,19 @@ public sealed class MappingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Add_ForceWithTheStoredNameInAnotherCase_LeavesExactlyTheNewUsmap()
+    {
+        // Two files or one, depending on whether the folder tells case apart. Only a Linux folder that ignores case (casefold, a
+        // mounted Windows drive) catches a comparison by name here; the usual test runs have none.
+        _store.Add(Source(DumperName), _rivals);
+
+        var added = _store.Add(Source(DumperName.ToUpperInvariant(), OtherUsmap), _rivals, force: true);
+
+        Assert.Equal(OtherUsmap, File.ReadAllBytes(added.Path));
+        Assert.Single(_store.List(_rivals));
+    }
+
+    [Fact]
     public void Latest_IsTheHighestBuild_NotTheNewestFileOrAlphabeticallyLast()
     {
         _store.Add(Source("a.usmap"), _rivals, build: 3939753);
@@ -168,6 +181,14 @@ public sealed class MappingsStoreTests : IDisposable
         Assert.Null(_store.Latest(_ff7r));
         Assert.Empty(_store.List(_ff7r));
         Assert.EndsWith("ff7r", _store.DirectoryFor(_ff7r), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void List_ShowsAUsmapWhoseExtensionIsInCapitals_AsAddTakesIt()
+    {
+        var stored = _store.Add(Source("Marvel.USMAP"), _rivals, build: 4008108);
+
+        Assert.Equal([stored], _store.List(_rivals));
     }
 
     [Fact]

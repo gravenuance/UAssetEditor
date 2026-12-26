@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging.Abstractions;
 using ModelContextProtocol;
 using UAssetEditor.Core.Games;
 using UAssetEditor.Mcp.Tools;
@@ -17,7 +16,7 @@ internal sealed class McpRig : IDisposable
         Edits = new AssetEditTools(Store);
         Rulesets = new RulesetTools(Store);
         ArchiveReads = new ArchiveReadTools(Store);
-        ArchiveWrites = new ArchiveWriteTools(Store, NullLogger<ArchiveWriteTools>.Instance);
+        ArchiveWrites = new ArchiveWriteTools(Store);
         Usmaps = new UsmapTools(Store);
     }
 

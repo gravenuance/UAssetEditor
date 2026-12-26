@@ -7,7 +7,7 @@ using UAssetEditor.Core.Logging;
 namespace UAssetEditor.Core.AssetSources.PakWorker;
 
 /// <summary>What <see cref="OodleLibrary.Locate"/> found: the DLL to hand the pak worker, or why there is none.</summary>
-/// <param name="Path">The full path of a usable <c>oo2core_*_win64.dll</c>, else null.</param>
+/// <param name="Path">The full path of a usable library (<see cref="OodleLibrary.FilePattern"/>), else null.</param>
 /// <param name="RejectedEnvironmentValue">What <c>REPAK_OODLE_DLL</c> held when it is set but is not a usable DLL; the lookup then stops there instead of guessing.</param>
 /// <param name="DownloadFailure">Why <see cref="OodleDownload"/> could not fetch one, when it was tried.</param>
 public sealed record OodleLookup(string? Path, string? RejectedEnvironmentValue = null, string? DownloadFailure = null);
@@ -16,12 +16,15 @@ public sealed record OodleLookup(string? Path, string? RejectedEnvironmentValue 
 /// Finds the user's own Oodle DLL for legacy paks that use it (Days Gone). Oodle is Epic/RAD's proprietary library,
 /// so it is never bundled: the order is <c>REPAK_OODLE_DLL</c>, else a copy inside the install of the game the pak is in.
 /// When both have none, <see cref="PakReaderHandle"/> turns to <see cref="OodleDownload"/>.
-/// Only a regular file named <c>oo2core_&lt;n&gt;_win64.dll</c> is accepted, and neither PATH nor the working folder is searched.
+/// Only a regular file named <c>oo2core_&lt;n&gt;_win64.dll</c> (on Linux <c>liboo2corelinux64.so.&lt;n&gt;</c>, since the worker cannot
+/// load the Windows DLL of a game run through Proton) is accepted, and neither PATH nor the working folder is searched.
 /// </summary>
 public static partial class OodleLibrary
 {
     public const string EnvironmentVariable = "REPAK_OODLE_DLL";
-    public const string FilePattern = "oo2core_*_win64.dll";
+
+    /// <summary>What this system's Oodle library is called, as a search pattern and in messages.</summary>
+    public static string FilePattern { get; } = OperatingSystem.IsLinux() ? "liboo2corelinux64.so.*" : "oo2core_*_win64.dll";
 
     /// <summary>The pak's own folder and this many parents are examined for the game's root: enough for <c>&lt;root&gt;/&lt;Game&gt;/Content/Paks/~mods</c> and the Rivals layout.</summary>
     internal const int MaxParentLevels = 5;
@@ -36,12 +39,17 @@ public static partial class OodleLibrary
     private static readonly string[] ProjectBinaries = ["Binaries", "Win64"];
 
     /// <summary>A DLL found for a pak's folder is reused while the file exists; a failed search is not remembered, so a DLL the user adds later is found.</summary>
-    private static readonly ConcurrentDictionary<string, string> FoundByPakFolder = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, string> FoundByPakFolder = new(FinalPaths.PathComparer);
 
     public static OodleLookup NotFound { get; } = new(null);
 
     [GeneratedRegex(@"^oo2core_(?<version>\d{1,3})_win64\.dll$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
-    private static partial Regex FileNameRegex();
+    private static partial Regex WindowsFileName();
+
+    [GeneratedRegex(@"^liboo2corelinux64\.so\.(?<version>\d{1,3})$", RegexOptions.CultureInvariant)]
+    private static partial Regex LinuxFileName();
+
+    private static Regex FileNameRegex() => OperatingSystem.IsLinux() ? LinuxFileName() : WindowsFileName();
 
     /// <summary>
     /// The DLL for <paramref name="pakPath"/>: the environment variable when set (used as is, or rejected), else the best
@@ -74,7 +82,7 @@ public static partial class OodleLibrary
 
         if (lookup.Path != null) return $"Could not load {lookup.Path}. Use a 64-bit {FilePattern}.";
         if (lookup.RejectedEnvironmentValue != null) return $"{EnvironmentVariable} is not an existing {FilePattern} file. Fix or unset it.";
-        if (lookup.DownloadFailure != null) return $"Oodle could not be downloaded: {lookup.DownloadFailure}. Try again later, or point {EnvironmentVariable} at an {FilePattern}.";
+        if (lookup.DownloadFailure != null) return $"Oodle could not be downloaded: {lookup.DownloadFailure}. Try again later, or point {EnvironmentVariable} at your own {FilePattern}.";
         return $"Oodle DLL not found. Point {EnvironmentVariable} at the game's {FilePattern}.";
     }
 
@@ -154,7 +162,7 @@ public static partial class OodleLibrary
     private static IEnumerable<string> Files(string folder, EnumerationOptions options) =>
         Directory.Exists(folder) ? Directory.EnumerateFiles(folder, FilePattern, options) : [];
 
-    /// <summary>The number in the file name, or -1 when the name is not exactly <c>oo2core_&lt;n&gt;_win64.dll</c> (the search pattern alone also matches 8.3 short names).</summary>
+    /// <summary>The number in the file name, or -1 when the name is not exactly the library's (the search pattern alone also matches 8.3 short names).</summary>
     private static int VersionOf(string path)
     {
         var match = FileNameRegex().Match(Path.GetFileName(path));

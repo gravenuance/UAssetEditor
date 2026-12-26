@@ -130,7 +130,7 @@ public sealed class PakWorkerConcurrencyTests : IClassFixture<CleanWorkerFolder>
     [Fact]
     public async Task ParallelReadsOnOneHandle_WhileItMovesToAnotherWorker_AllSeeTheSameOutcome()
     {
-        var dll = Path.Combine(Path.GetTempPath(), "UAssetEditorTest_NoOodle_" + Guid.NewGuid().ToString("N"), "oo2core_9_win64.dll");
+        var dll = Path.Combine(Path.GetTempPath(), "UAssetEditorTest_NoOodle_" + Guid.NewGuid().ToString("N"), TestOodle.File(9));
         var pak = OodlePaks.CreateOodleMarked();
         _files.Add(pak);
         using var reader = new PakReaderHandle(_worker, pak, null, _ => new OodleLookup(dll));
@@ -144,13 +144,13 @@ public sealed class PakWorkerConcurrencyTests : IClassFixture<CleanWorkerFolder>
 
         var messages = await Task.WhenAll(reads).WaitAsync(Timeout, TestContext.Current.CancellationToken);
 
-        Assert.All(messages, m => Assert.Equal($"Could not load {dll}. Use a 64-bit oo2core_*_win64.dll.", m));
+        Assert.All(messages, m => Assert.Equal($"Could not load {dll}. Use a 64-bit {TestOodle.Pattern}.", m));
     }
 
     [Fact]
     public async Task ForOodleLibrary_AndEnsure_AfterDispose_Throw()
     {
-        var dll = Path.Combine(Path.GetTempPath(), "oo2core_9_win64.dll");
+        var dll = Path.Combine(Path.GetTempPath(), TestOodle.File(9));
         _worker.Dispose();
 
         Assert.Throws<ObjectDisposedException>(() => _worker.ForOodleLibrary(dll));
@@ -175,8 +175,8 @@ public sealed class PakWorkerConcurrencyTests : IClassFixture<CleanWorkerFolder>
     [Fact]
     public async Task Send_WhenTheWorkerExitsBeforeConnecting_FailsPromptlyInsteadOfWaitingForever()
     {
-        // whoami.exe takes the pipe name as a bad argument, prints an error and exits without ever connecting.
-        using var exiting = new PakWorkerProcess(Path.Combine(Environment.SystemDirectory, "whoami.exe"));
+        // whoami takes the pipe name as a bad argument, prints an error and exits without ever connecting.
+        using var exiting = new PakWorkerProcess(OperatingSystem.IsWindows() ? Path.Combine(Environment.SystemDirectory, "whoami.exe") : "/usr/bin/whoami");
         var request = new PakWorkerRequest { Opcode = PakWorkerOpcode.CloseReader };
 
         await Assert.ThrowsAsync<PakWorkerCrashedException>(

@@ -225,8 +225,6 @@ public sealed class ProtocolTests : IAsyncLifetime
     [Fact]
     public async Task APathWhoseLinksLoop_ComesBackAsAnErrorResultWithTheReason_NotAnUnexpectedFailure()
     {
-        // The pak worker that builds the pak is a Windows build.
-        if (!OperatingSystem.IsWindows()) return;
         var pak = _folder.Combine("a.pak");
         File.Move(TestPaks.CreatePak(new Dictionary<string, byte[]> { ["Content/A.txt"] = [1] }), pak);
         var first = _folder.Combine("first");

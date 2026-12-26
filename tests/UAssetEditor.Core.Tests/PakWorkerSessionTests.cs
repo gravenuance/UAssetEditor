@@ -54,6 +54,24 @@ public sealed class PakWorkerSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task AWrittenIndex_IsOnDiskBeforeTheWriterCloses_SoAFullDiskFailsThePackAndNotOnlyTheClose()
+    {
+        // Closing ignores errors, so bytes still buffered by then could be lost unseen.
+        var output = TempFile();
+        using var worker = new PakWorkerProcess();
+        using var writer = new PakWriterHandle(worker);
+        await writer.OpenAsync(output, "../../../Mod/", PakVersion.V11, null, null, cancellationToken: TestContext.Current.CancellationToken);
+        await writer.WriteFileAsync("Content/A.txt", new byte[] { 1, 2, 3 }, TestContext.Current.CancellationToken);
+
+        await writer.WriteIndexAsync(TestContext.Current.CancellationToken);
+
+        var beforeClosing = new FileInfo(output).Length;
+        writer.Dispose();
+        Assert.NotEqual(0, beforeClosing);
+        Assert.Equal(new FileInfo(output).Length, beforeClosing);
+    }
+
+    [Fact]
     public void AFailureIsReportedWithEveryMessageOfItsChain_SoTheStreamsOwnErrorIsNotLost()
     {
         var failure = new InvalidOperationException("Failed to read the pak", new IOException("The device is not ready.", new EndOfStreamException("Unexpected end.")));

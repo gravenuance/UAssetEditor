@@ -1,4 +1,5 @@
 using System.Globalization;
+using UAssetEditor.Core;
 using UAssetEditor.Core.Games;
 using UAssetEditor.Core.Versioning;
 using UAssetEditor.Tooling;
@@ -70,7 +71,7 @@ internal static class UsmapCommands
     // Files as given, folders searched for .uasset files, "-" read as one path per line from stdin.
     private static List<string> ExpandInputs(IReadOnlyList<string> inputs)
     {
-        var files = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        var files = new SortedSet<string>(FinalPaths.PathComparer);
         foreach (var input in inputs)
         {
             if (input == "-")
@@ -108,7 +109,7 @@ internal static class UsmapCommands
         var newPath = AssetIo.ResolveUsmapPath(args)
             ?? throw new ArgException("Pass --usmap <new.usmap>, or --game <g> with a stored usmap.");
         var oldPath = args.Option("from-usmap") ?? PreviousStored(args, newPath);
-        if (string.Equals(Path.GetFullPath(oldPath), Path.GetFullPath(newPath), StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(Path.GetFullPath(oldPath), Path.GetFullPath(newPath), FinalPaths.PathComparison))
             throw new ArgException($"--from-usmap and --usmap are the same file ({newPath}).");
         return (oldPath, newPath);
     }
@@ -122,7 +123,7 @@ internal static class UsmapCommands
         var current = -1; // a usmap from outside the store: compare with the newest stored one
         for (var i = 0; i < entries.Count && current < 0; i++)
         {
-            if (string.Equals(Path.GetFullPath(entries[i].Path), newFull, StringComparison.OrdinalIgnoreCase)) current = i;
+            if (string.Equals(Path.GetFullPath(entries[i].Path), newFull, FinalPaths.PathComparison)) current = i;
         }
         var previous = current + 1 < entries.Count ? entries[current + 1] : null;
         if (previous == null)

@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Reflection;
 using System.Text;
-using Microsoft.Extensions.Logging;
 using UAssetAPI;
 using ModelContextProtocol;
 using UAssetEditor.Core.AssetSources.IoStore;
@@ -12,7 +11,7 @@ using UAssetEditor.Tooling;
 
 namespace UAssetEditor.Mcp.Tests;
 
-// Pack, unpack, convert and repack run the bundled pak worker and retoc, which are Windows builds, as the Core pak tests do.
+// Pack, unpack, convert and repack run the bundled pak worker and retoc, as the Core pak tests do.
 public sealed class ArchiveWriteToolTests : IDisposable
 {
     private readonly McpRig _rig = new();
@@ -277,70 +276,6 @@ public sealed class ArchiveWriteToolTests : IDisposable
         Assert.False(Directory.Exists(_rig.Folder.Combine("out")));
     }
 
-    [Fact]
-    public async Task StagedBuild_WhoseStagingFileIsLocked_KeepsTheBuildsOwnError_AndLogsWhereThePartialArchiveStays()
-    {
-        // A virus scanner holding the half-written file: the clean-up fails, and must not hide why the build failed.
-        if (!OperatingSystem.IsWindows()) return;
-        var target = _rig.Folder.Combine("out", "mod.pak");
-        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-        var log = new RecordingLogger();
-        var tools = new ArchiveWriteTools(_rig.Store, log);
-        FileStream? scanner = null;
-
-        try
-        {
-            var error = await Refused(() => tools.StagedAsync<int>(target, async staging =>
-            {
-                await File.WriteAllTextAsync(staging, "half", TestContext.Current.CancellationToken);
-                scanner = new FileStream(staging, FileMode.Open, FileAccess.Read, FileShare.None);
-                throw new McpException("Packing failed: the worker stopped");
-            }));
-
-            Assert.Equal("Packing failed: the worker stopped", error.Message);
-            Assert.Contains(log.Warnings, line => line.Contains(".partial.pak", StringComparison.Ordinal));
-            Assert.False(File.Exists(target));
-        }
-        finally
-        {
-            if (scanner != null) await scanner.DisposeAsync();
-        }
-    }
-
-    [Fact]
-    public async Task StagedBuild_StagesUnderTheTargetsOwnExtension_AndMovesItIntoPlace()
-    {
-        var target = _rig.Folder.Combine("out", "mod.bin");
-        var stagedAs = "";
-
-        await _rig.ArchiveWrites.StagedAsync(target, async staging =>
-        {
-            stagedAs = Path.GetFileName(staging);
-            await File.WriteAllTextAsync(staging, "whole", _ct);
-            return 0;
-        });
-
-        Assert.EndsWith(".partial.bin", stagedAs, StringComparison.Ordinal);
-        Assert.StartsWith("mod.", stagedAs, StringComparison.Ordinal);
-        Assert.Equal("whole", await File.ReadAllTextAsync(target, _ct));
-        Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(target)!, stagedAs)));
-    }
-
-    private sealed class RecordingLogger : ILogger<ArchiveWriteTools>
-    {
-        public List<string> Warnings { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state)
-            where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            if (logLevel == LogLevel.Warning) Warnings.Add(formatter(state, exception));
-        }
-    }
-
     private sealed class CancelOnFirstReport(CancellationTokenSource cancellation) : IProgress<ProgressNotificationValue>
     {
         public void Report(ProgressNotificationValue value) => cancellation.Cancel();
@@ -533,7 +468,7 @@ public sealed class ArchiveWriteToolTests : IDisposable
         var pak = MakePak("a.pak", "Content/A.txt");
         var before = await File.ReadAllBytesAsync(pak, _ct);
         var folderLink = _rig.Folder.Combine("alias");
-        _links.MakeJunction(folderLink, _rig.Folder.Path);
+        _links.MakeFolderLink(folderLink, _rig.Folder.Path);
         var hardLink = _rig.Folder.Combine("hard.pak");
         TestLinks.MakeHardLink(hardLink, pak);
 

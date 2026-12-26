@@ -4,6 +4,21 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-26
+
+### Added
+- `uacli` and the MCP server run on x64 Linux (glibc 2.34 or newer, zlib), pak and IoStore tools included. Releases carry both in `UAssetEditor-linux-x64.tar.gz` (README, "Command line and Linux"; `docs/adr/0003-cli-and-mcp-server-on-linux.md`). There, `game-log` looks for Marvel Rivals' logs in the game's Proton prefix, and `REPAK_OODLE_DLL` takes a `liboo2corelinux64.so.<n>`.
+- `uacli` can be published as a single file, as the MCP server can: `dotnet publish … -p:ToolRuntime=win-x64` or `linux-x64`.
+
+### Changed
+- Publishing the MCP server names its platform with `-p:ToolRuntime=win-x64` instead of `-r win-x64`, which changed the lock files of the projects it references.
+
+### Fixed
+- On Linux, file paths that differ only in letter case are two files: they no longer share a loaded usmap or a script's ops, and `usmap triage` no longer drops one of them. A stored `.USMAP` is listed there too. A hard link to a file is recognised, so an output cannot overwrite its own source through one.
+- A legacy `.pak` is built under a temporary name and moved into place once it is whole, for a pack and a repack, in the app, `uacli` and the MCP server (whose `pack` already did). A failed or cancelled one used to destroy the pak it was to replace, and a source folder linking to that pak could not be packed. An output that is a hard or symbolic link is replaced, and the file it led to is left alone.
+- Pack Folder in the app refuses an output inside the source folder, as `uacli pack` does; the next pack would take it in as a mod file. Both, and the MCP `pack`, also refuse a link in the source folder that leads out of it.
+- A disk that fills up while the last bytes of a pak are written fails the pack; it could be reported as packed with its end missing.
+
 ## [1.13.0] - 2026-12-26
 
 ### Added
@@ -276,7 +291,8 @@ All notable changes to this project are documented here.
 - Test suite migrated from xUnit v2 + VSTest to xUnit v3 on Microsoft.Testing.Platform.
 - Release builds now treat warnings as errors.
 
-[Unreleased]: https://github.com/gravenuance/UAssetEditor/compare/v1.13.0...HEAD
+[Unreleased]: https://github.com/gravenuance/UAssetEditor/compare/v1.14.0...HEAD
+[1.14.0]: https://github.com/gravenuance/UAssetEditor/compare/v1.13.0...v1.14.0
 [1.13.0]: https://github.com/gravenuance/UAssetEditor/compare/v1.12.0...v1.13.0
 [1.12.0]: https://github.com/gravenuance/UAssetEditor/compare/v1.11.0...v1.12.0
 [1.11.0]: https://github.com/gravenuance/UAssetEditor/compare/v1.10.0...v1.11.0

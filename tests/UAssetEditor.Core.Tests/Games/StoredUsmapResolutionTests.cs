@@ -22,6 +22,22 @@ public sealed class StoredUsmapResolutionTests : IDisposable
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
     [Fact]
+    public void TwoUsmapsThatDifferOnlyInCase_AreLoadedApart_WhereTheyAreTwoFiles()
+    {
+        var written = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        string[] paths = [Path.Combine(_dir, "game.usmap"), Path.Combine(_dir, "Game.usmap")];
+        foreach (var path in paths)
+        {
+            File.WriteAllBytes(path, EmptyUsmap);
+            File.SetLastWriteTimeUtc(path, written);
+        }
+
+        var same = ReferenceEquals(AssetIo.LoadMappings(paths[0], "--usmap"), AssetIo.LoadMappings(paths[1], "--usmap"));
+
+        Assert.Equal(OperatingSystem.IsWindows(), same);
+    }
+
+    [Fact]
     public void AnEmptyStore_ResolvesToNothing_AndWarnsWhereItLookedAndWhatToDo()
     {
         using var diagnostics = new StringWriter();

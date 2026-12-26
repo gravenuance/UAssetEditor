@@ -14,4 +14,21 @@ public class EmbeddedToolLocatorTests
 
         Assert.Equal(Path.Combine(root, "Tools", "retoc.exe", "0123456789abcdef"), directory);
     }
+
+    [Fact]
+    public void MakeExecutable_LetsOnlyTheUserRunTheFile_WhereThatIsAPermission()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            EmbeddedToolLocator.MakeExecutable(file);
+
+            if (!OperatingSystem.IsWindows())
+                Assert.Equal(UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute, File.GetUnixFileMode(file));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
 }

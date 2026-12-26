@@ -206,7 +206,7 @@ public static partial class PackageWriter
         try
         {
             candidates = [.. Directory.EnumerateFiles(folder, prefix + "*.tmp")
-                .Where(path => IsStagingName(Path.GetFileName(path), prefix) && !string.Equals(path, copy.Staged, StringComparison.OrdinalIgnoreCase))];
+                .Where(path => IsStagingName(Path.GetFileName(path), prefix) && !string.Equals(path, copy.Staged, FinalPaths.PathComparison))];
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -241,7 +241,7 @@ public static partial class PackageWriter
 
     private static bool IsStagingName(string name, string prefix) =>
         name.Length == prefix.Length + StagingIdLength + ".tmp".Length
-        && name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+        && name.StartsWith(prefix, FinalPaths.PathComparison)
         && name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)
         && !name.AsSpan(prefix.Length, StagingIdLength).ContainsAnyExcept(LowerHex);
 

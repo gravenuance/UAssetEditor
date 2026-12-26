@@ -36,6 +36,7 @@ public sealed class IoStoreLegacyConverterTests : IDisposable
     [InlineData("Linked.pak", "Mod_P.utoc", ".utoc")]
     public async Task ConvertAsync_RefusesAPakOutputThatIsOneOfTheContainersOwnFiles_BeforeTouchingIt(string outputName, string? hardLinkTo, string own)
     {
+        if (outputName == "MOD_P.PAK" && !OperatingSystem.IsWindows()) return; // elsewhere another case is another file
         foreach (var file in (string[])["Mod_P.utoc", "Mod_P.ucas", "Mod_P.pak"]) Write(file);
         var utoc = Path.Combine(_output, "Mod_P.utoc");
         var output = Path.Combine(_output, outputName);

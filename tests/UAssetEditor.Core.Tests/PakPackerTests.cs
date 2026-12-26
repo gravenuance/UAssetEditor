@@ -2,6 +2,7 @@ using System.Text;
 using UAssetAPI;
 using UAssetEditor.Core.AssetSources;
 using UAssetEditor.Core.Games;
+using UAssetEditor.Mcp.Tests.Rig;
 
 namespace UAssetEditor.Core.Tests;
 
@@ -83,6 +84,50 @@ public class PakPackerTests
         {
             Directory.Delete(sourceFolder, recursive: true);
             if (File.Exists(outputPath)) File.Delete(outputPath);
+        }
+    }
+
+    [Fact]
+    public void Build_ThatFails_KeepsThePakItWasToReplace_AndLeavesNoPartialPak()
+    {
+        // Held open, so reading the source fails after the new pak was begun. Linux locks are advisory; .NET keeps them between its own streams.
+        using var folder = new TempFolder();
+        var source = Directory.CreateDirectory(folder.Combine("src")).FullName;
+        var output = folder.Combine("out", "mod.pak");
+        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+        File.WriteAllText(output, "precious");
+        using var held = new FileStream(Path.Combine(source, "Foo.uasset"), FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+
+        var result = PakPacker.Build(source, output, cancellationToken: TestContext.Current.CancellationToken);
+
+        Assert.True(result.HasFailures);
+        Assert.Equal("precious", File.ReadAllText(output));
+        Assert.Equal(["mod.pak"], Directory.GetFiles(Path.GetDirectoryName(output)!).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void Staged_WithAPartialPakThatCannotBeDeleted_KeepsTheBuildsOwnError()
+    {
+        // A virus scanner holding the half-written file: the clean-up fails, and must not hide why the build failed.
+        if (!OperatingSystem.IsWindows()) return;
+        using var folder = new TempFolder();
+        var output = folder.Combine("mod.pak");
+        FileStream? scanner = null;
+
+        try
+        {
+            var result = PakPacker.Staged(output, staging =>
+            {
+                scanner = new FileStream(staging, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+                return new PakBulkResult { FailedEntries = [(staging, "the worker stopped")] };
+            });
+
+            Assert.Equal([(output, "the worker stopped")], result.FailedEntries);
+            Assert.False(File.Exists(output));
+        }
+        finally
+        {
+            scanner?.Dispose();
         }
     }
 

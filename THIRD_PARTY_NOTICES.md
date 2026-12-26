@@ -15,7 +15,9 @@ This project embeds prebuilt third-party binaries in its single-file publish out
   natimerry/repak-rivals; see below), `to-zen --compression` and `to-zen --obfuscate`, and reads the
   plaintext directory index of obfuscated containers.
 - **Vendored at**: `src/UAssetEditor.App/vendor/retoc.exe`
-  (SHA-256 `6d12e59742451854dd360018d4d6493f0605f94aed67a6565a582da0d7954d19`)
+  (SHA-256 `6d12e59742451854dd360018d4d6493f0605f94aed67a6565a582da0d7954d19`) for Windows, and
+  `src/UAssetEditor.App/vendor/retoc` (SHA-256 `f8333b0e8bdd739f1630edf58b79c372bd70ce0b35aff1e4c86da9666d36d6ee`)
+  for x64 Linux: the same commit and command, Rust 1.100.0, then `strip --strip-unneeded`. It needs glibc 2.34 or newer and zlib.
 - **License**: MIT (`src/UAssetEditor.App/vendor/retoc-LICENSE.txt`)
 - **Purpose**: Converts between Unreal Engine's IoStore/Zen container format (`.utoc`/`.ucas`)
   and legacy `.pak` format. UAssetEditor shells out to it (see
@@ -73,7 +75,7 @@ SOFTWARE.
 - **License**: MIT (`vendor/UAssetAPI-LICENSE.txt`)
 - **Notice**: `vendor/UAssetAPI-NOTICE.md` (attribution for adapted third-party segments,
   e.g. cue4parse, per upstream's own NOTICE)
-- Embeds `repak_bind.dll`, a native binding to the `repak` Rust crate (also
+- Embeds `repak_bind.dll` and `librepak_bind.so`, a native binding to the `repak` Rust crate (also
   by trumank). See https://github.com/trumank/repak for that project's own license/attribution.
   The Windows `repak_bind.dll.gz` is built from https://github.com/gravenuance/repak branch
   `feat/marvel-rivals-variant` @ `a347bd3` (`cargo build --release -p repak_bind`; SHA-256 of the
@@ -83,4 +85,6 @@ SOFTWARE.
   only the absolute path in `REPAK_OODLE_DLL` and never downloads (previous vendor:
   `feat/upstream-read-fixes` @ `09dc525`), with the dependencies at their latest majors (aes 0.9,
   sha1/sha2 0.11, ...). `vendor/UAssetAPI/Pak/{Interop,RePak}.cs` follow that branch's `repak_cs/RePak/`.
-  No Linux library is embedded (the app is Windows-only); pak access elsewhere throws `PlatformNotSupportedException`.
+  The x64 Linux `librepak_bind.so.gz` is the same commit and command, built with Rust 1.100.0 and `strip --strip-unneeded`
+  (SHA-256 of the uncompressed library `27bcaf2fc83d9d5a3f93b4e1b97535e06f2ca99401f381e0efc416659e44126a`); it needs glibc 2.34
+  or newer. Pak access on any other system throws `PlatformNotSupportedException`.

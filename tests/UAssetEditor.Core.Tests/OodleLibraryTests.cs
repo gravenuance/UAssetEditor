@@ -43,9 +43,9 @@ public sealed class OodleLibraryTests : IDisposable
     [Fact]
     public void Locate_WithAUsableEnvironmentVariable_UsesItEvenWhenTheGameHasADll()
     {
-        var configured = Touch("elsewhere", "oo2core_8_win64.dll");
+        var configured = Touch("elsewhere", TestOodle.File(8));
         MarkInstall("Days Gone");
-        Touch("Days Gone", "oo2core_9_win64.dll");
+        Touch("Days Gone", TestOodle.File(9));
         var pak = PakIn("Days Gone", "BendGame", "Content", "Paks");
 
         var lookup = OodleLibrary.Locate(pak, EnvWith(configured));
@@ -60,7 +60,7 @@ public sealed class OodleLibraryTests : IDisposable
     public void Locate_WithABlankEnvironmentVariable_FallsBackToTheGameInstall(string blank)
     {
         MarkInstall("Days Gone");
-        var dll = Touch("Days Gone", "oo2core_9_win64.dll");
+        var dll = Touch("Days Gone", TestOodle.File(9));
         var pak = PakIn("Days Gone", "BendGame", "Content", "Paks");
 
         Assert.Equal(dll, OodleLibrary.Locate(pak, EnvWith(blank)).Path);
@@ -71,7 +71,7 @@ public sealed class OodleLibraryTests : IDisposable
     {
         var misnamed = Touch("elsewhere", "payload.dll");
         MarkInstall("Days Gone");
-        Touch("Days Gone", "oo2core_9_win64.dll");
+        Touch("Days Gone", TestOodle.File(9));
         var pak = PakIn("Days Gone", "BendGame", "Content", "Paks");
 
         var lookup = OodleLibrary.Locate(pak, EnvWith(misnamed));
@@ -83,7 +83,7 @@ public sealed class OodleLibraryTests : IDisposable
     [Fact]
     public void Locate_WithAMissingEnvironmentFile_RejectsIt()
     {
-        var missing = Path.Combine(_root, "gone", "oo2core_9_win64.dll");
+        var missing = Path.Combine(_root, "gone", TestOodle.File(9));
 
         var lookup = OodleLibrary.Locate(null, EnvWith(missing));
 
@@ -94,7 +94,7 @@ public sealed class OodleLibraryTests : IDisposable
     [Fact]
     public void Locate_WithAFolderNamedLikeTheDll_RejectsIt()
     {
-        var folder = Path.Combine(_root, "oo2core_9_win64.dll");
+        var folder = Path.Combine(_root, TestOodle.File(9));
         Directory.CreateDirectory(folder);
 
         Assert.Equal(folder, OodleLibrary.Locate(null, EnvWith(folder)).RejectedEnvironmentValue);
@@ -103,16 +103,16 @@ public sealed class OodleLibraryTests : IDisposable
     [Fact]
     public void Locate_WithARelativeEnvironmentPath_RejectsIt()
     {
-        var lookup = OodleLibrary.Locate(null, EnvWith("oo2core_9_win64.dll"));
+        var lookup = OodleLibrary.Locate(null, EnvWith(TestOodle.File(9)));
 
         Assert.Null(lookup.Path);
-        Assert.Equal("oo2core_9_win64.dll", lookup.RejectedEnvironmentValue);
+        Assert.Equal(TestOodle.File(9), lookup.RejectedEnvironmentValue);
     }
 
     [Fact]
     public void Locate_WithNoPakAndNoVariable_FindsNothing()
     {
-        Touch("oo2core_9_win64.dll");
+        Touch(TestOodle.File(9));
 
         Assert.Equal(OodleLibrary.NotFound, OodleLibrary.Locate(null, NoEnvironment));
     }
@@ -121,7 +121,7 @@ public sealed class OodleLibraryTests : IDisposable
     public void Locate_FindsADllInTheGameRoot()
     {
         MarkInstall("Game");
-        var dll = Touch("Game", "oo2core_9_win64.dll");
+        var dll = Touch("Game", TestOodle.File(9));
         var pak = PakIn("Game", "Project", "Content", "Paks");
 
         Assert.Equal(dll, OodleLibrary.Locate(pak, NoEnvironment).Path);
@@ -130,7 +130,7 @@ public sealed class OodleLibraryTests : IDisposable
     [Fact]
     public void Locate_FindsADllUnderTheEnginesThirdPartyOodleFolder()
     {
-        var dll = Touch("Game", "Engine", "Binaries", "ThirdParty", "Oodle", "Win64", "oo2core_7_win64.dll");
+        var dll = Touch("Game", "Engine", "Binaries", "ThirdParty", "Oodle", "Win64", TestOodle.File(7));
         var pak = PakIn("Game", "End", "Content", "Paks");
 
         Assert.Equal(dll, OodleLibrary.Locate(pak, NoEnvironment).Path);
@@ -139,7 +139,7 @@ public sealed class OodleLibraryTests : IDisposable
     [Fact]
     public void Locate_FindsADllInAProjectsWin64BinariesFolder_WhenNoEngineFolderMarksTheRoot()
     {
-        var dll = Touch("Game", "Marvel", "Binaries", "Win64", "oo2core_9_win64.dll");
+        var dll = Touch("Game", "Marvel", "Binaries", "Win64", TestOodle.File(9));
         var pak = PakIn("Game", "Marvel", "Content", "Paks");
 
         Assert.Equal(dll, OodleLibrary.Locate(pak, NoEnvironment).Path);
@@ -149,7 +149,7 @@ public sealed class OodleLibraryTests : IDisposable
     public void Locate_TreatsAFolderWithAUprojectAsTheRoot()
     {
         Touch("Game", "Game.uproject");
-        var dll = Touch("Game", "oo2core_9_win64.dll");
+        var dll = Touch("Game", TestOodle.File(9));
         var pak = PakIn("Game", "Content", "Paks");
 
         Assert.Equal(dll, OodleLibrary.Locate(pak, NoEnvironment).Path);
@@ -159,7 +159,7 @@ public sealed class OodleLibraryTests : IDisposable
     public void Locate_WhenTheUprojectFolderIsTheRoot_FindsADllInItsOwnWin64BinariesFolder()
     {
         Touch("Game", "Game.uproject");
-        var dll = Touch("Game", "Binaries", "Win64", "oo2core_9_win64.dll");
+        var dll = Touch("Game", "Binaries", "Win64", TestOodle.File(9));
         var pak = PakIn("Game", "Content", "Paks");
 
         Assert.Equal(dll, OodleLibrary.Locate(pak, NoEnvironment).Path);
@@ -170,7 +170,7 @@ public sealed class OodleLibraryTests : IDisposable
     [InlineData("  \"{0}\"  ")]
     public void Locate_WithAQuotedEnvironmentPath_UsesTheUnquotedPath(string format)
     {
-        var configured = Touch("elsewhere", "oo2core_8_win64.dll");
+        var configured = Touch("elsewhere", TestOodle.File(8));
 
         var lookup = OodleLibrary.Locate(null, EnvWith(string.Format(System.Globalization.CultureInfo.InvariantCulture, format, configured)));
 
@@ -181,7 +181,7 @@ public sealed class OodleLibraryTests : IDisposable
     [Fact]
     public void Locate_WithAQuoteOnOneSideOnly_RejectsTheValue()
     {
-        var configured = Touch("elsewhere", "oo2core_8_win64.dll");
+        var configured = Touch("elsewhere", TestOodle.File(8));
 
         Assert.Null(OodleLibrary.Locate(null, EnvWith("\"" + configured)).Path);
     }
@@ -190,7 +190,7 @@ public sealed class OodleLibraryTests : IDisposable
     public void Locate_FromAPakInAModsSubfolder_StillReachesTheGameRoot()
     {
         MarkInstall("Game");
-        var dll = Touch("Game", "oo2core_9_win64.dll");
+        var dll = Touch("Game", TestOodle.File(9));
         var pak = PakIn("Game", "Project", "Content", "Paks", "~mods", "Hero");
 
         Assert.Equal(dll, OodleLibrary.Locate(pak, NoEnvironment).Path);
@@ -199,9 +199,9 @@ public sealed class OodleLibraryTests : IDisposable
     [Fact]
     public void Locate_PicksTheHighestVersionAcrossTheSpots()
     {
-        Touch("Game", "Engine", "Binaries", "ThirdParty", "Oodle", "Win64", "oo2core_7_win64.dll");
-        Touch("Game", "oo2core_8_win64.dll");
-        var newest = Touch("Game", "Project", "Binaries", "Win64", "oo2core_9_win64.dll");
+        Touch("Game", "Engine", "Binaries", "ThirdParty", "Oodle", "Win64", TestOodle.File(7));
+        Touch("Game", TestOodle.File(8));
+        var newest = Touch("Game", "Project", "Binaries", "Win64", TestOodle.File(9));
         var pak = PakIn("Game", "Project", "Content", "Paks");
 
         Assert.Equal(newest, OodleLibrary.Locate(pak, NoEnvironment).Path);
@@ -211,8 +211,8 @@ public sealed class OodleLibraryTests : IDisposable
     public void Locate_ComparesVersionsAsNumbersNotText()
     {
         MarkInstall("Game");
-        Touch("Game", "oo2core_9_win64.dll");
-        var ten = Touch("Game", "Project", "Binaries", "Win64", "oo2core_10_win64.dll");
+        Touch("Game", TestOodle.File(9));
+        var ten = Touch("Game", "Project", "Binaries", "Win64", TestOodle.File(10));
         var pak = PakIn("Game", "Project", "Content", "Paks");
 
         Assert.Equal(ten, OodleLibrary.Locate(pak, NoEnvironment).Path);
@@ -222,7 +222,7 @@ public sealed class OodleLibraryTests : IDisposable
     public void Locate_StopsAtTheNearestRoot_SoADllInAFolderAboveItIsNeverTaken()
     {
         MarkInstall("Library", "Game");
-        Touch("Library", "oo2core_9_win64.dll");
+        Touch("Library", TestOodle.File(9));
         MarkInstall("Library");
         var pak = PakIn("Library", "Game", "Project", "Content", "Paks");
 
@@ -234,8 +234,8 @@ public sealed class OodleLibraryTests : IDisposable
     {
         MarkInstall("steamapps", "common", "GameA");
         MarkInstall("steamapps", "common", "GameB");
-        Touch("steamapps", "common", "GameB", "oo2core_9_win64.dll");
-        Touch("steamapps", "common", "Other", "Binaries", "Win64", "oo2core_9_win64.dll");
+        Touch("steamapps", "common", "GameB", TestOodle.File(9));
+        Touch("steamapps", "common", "Other", "Binaries", "Win64", TestOodle.File(9));
         var pak = PakIn("steamapps", "common", "GameA", "Project", "Content", "Paks");
 
         Assert.Null(OodleLibrary.Locate(pak, NoEnvironment).Path);
@@ -244,10 +244,10 @@ public sealed class OodleLibraryTests : IDisposable
     [Fact]
     public void Locate_WithNoGameRootAbove_IgnoresADllPlantedInAnyAncestorOrSibling()
     {
-        Touch("Downloads", "Binaries", "Win64", "oo2core_9_win64.dll");
-        Touch("Downloads", "Other", "Binaries", "Win64", "oo2core_9_win64.dll");
-        Touch("Downloads", "oo2core_9_win64.dll");
-        Touch("Downloads", "mod", "oo2core_9_win64.dll");
+        Touch("Downloads", "Binaries", "Win64", TestOodle.File(9));
+        Touch("Downloads", "Other", "Binaries", "Win64", TestOodle.File(9));
+        Touch("Downloads", TestOodle.File(9));
+        Touch("Downloads", "mod", TestOodle.File(9));
         var pak = PakIn("Downloads", "mod");
 
         Assert.Null(OodleLibrary.Locate(pak, NoEnvironment).Path);
@@ -257,7 +257,7 @@ public sealed class OodleLibraryTests : IDisposable
     public void Locate_StopsAfterTheParentLimit()
     {
         MarkInstall("Game");
-        var dll = Touch("Game", "oo2core_9_win64.dll");
+        var dll = Touch("Game", TestOodle.File(9));
         var atLimit = PakIn("Game", "a", "b", "c", "d", "e");
         var pastLimit = PakIn("Game", "a", "b", "c", "d", "e", "f");
 
@@ -269,8 +269,8 @@ public sealed class OodleLibraryTests : IDisposable
     [Fact]
     public void Locate_StopsLookingDeepUnderTheOodleFolder()
     {
-        var shallow = Touch("Game", "Engine", "Binaries", "ThirdParty", "Oodle", "Win64", "x86", "oo2core_8_win64.dll");
-        Touch("Game", "Engine", "Binaries", "ThirdParty", "Oodle", "a", "b", "c", "d", "oo2core_9_win64.dll");
+        var shallow = Touch("Game", "Engine", "Binaries", "ThirdParty", "Oodle", "Win64", "x86", TestOodle.File(8));
+        Touch("Game", "Engine", "Binaries", "ThirdParty", "Oodle", "a", "b", "c", "d", TestOodle.File(9));
         var pak = PakIn("Game", "Project", "Content", "Paks");
 
         Assert.Equal(shallow, OodleLibrary.Locate(pak, NoEnvironment).Path);
@@ -284,7 +284,11 @@ public sealed class OodleLibraryTests : IDisposable
         Touch("Game", "oo2core_9_win64.dll.bak");
         Touch("Game", "oo2core_9_win32.dll");
         Touch("Game", "xoo2core_9_win64.dll");
-        Directory.CreateDirectory(Path.Combine(_root, "Game", "oo2core_8_win64.dll"));
+        Touch("Game", "liboo2corelinux64.so.x");
+        Touch("Game", "liboo2corelinux64.so.9.bak");
+        Touch("Game", "liboo2corelinux64.so");
+        Touch("Game", OperatingSystem.IsWindows() ? "liboo2corelinux64.so.9" : "oo2core_9_win64.dll"); // the other system's
+        Directory.CreateDirectory(Path.Combine(_root, "Game", TestOodle.File(8)));
         var pak = PakIn("Game", "Project", "Content", "Paks");
 
         Assert.Null(OodleLibrary.Locate(pak, NoEnvironment).Path);
@@ -303,7 +307,7 @@ public sealed class OodleLibraryTests : IDisposable
     public void Locate_ReusesADllFoundForAPakFolderWhileTheFileExists()
     {
         MarkInstall("Game");
-        var dll = Touch("Game", "oo2core_9_win64.dll");
+        var dll = Touch("Game", TestOodle.File(9));
         var pak = PakIn("Game", "Project", "Content", "Paks");
         Assert.Equal(dll, OodleLibrary.Locate(pak, NoEnvironment).Path);
         Directory.Delete(Path.Combine(_root, "Game", "Engine")); // the root no longer looks like one, yet the known DLL is still used
@@ -327,7 +331,7 @@ public sealed class OodleLibraryTests : IDisposable
     {
         var message = OodleLibrary.Explain(RepakError, OodleLibrary.NotFound);
 
-        Assert.Equal("Oodle DLL not found. Point REPAK_OODLE_DLL at the game's oo2core_*_win64.dll.", message);
+        Assert.Equal($"Oodle DLL not found. Point REPAK_OODLE_DLL at the game's {TestOodle.Pattern}.", message);
     }
 
     [Fact]
@@ -335,7 +339,7 @@ public sealed class OodleLibraryTests : IDisposable
     {
         var message = OodleLibrary.Explain(RepakError, new OodleLookup(null, "D:/nope.dll"));
 
-        Assert.Equal("REPAK_OODLE_DLL is not an existing oo2core_*_win64.dll file. Fix or unset it.", message);
+        Assert.Equal($"REPAK_OODLE_DLL is not an existing {TestOodle.Pattern} file. Fix or unset it.", message);
     }
 
     [Fact]
@@ -343,7 +347,7 @@ public sealed class OodleLibraryTests : IDisposable
     {
         var message = OodleLibrary.Explain("read failed: " + RepakError, new OodleLookup("D:/Game/oo2core_9_win64.dll"));
 
-        Assert.Equal("Could not load D:/Game/oo2core_9_win64.dll. Use a 64-bit oo2core_*_win64.dll.", message);
+        Assert.Equal($"Could not load D:/Game/oo2core_9_win64.dll. Use a 64-bit {TestOodle.Pattern}.", message);
     }
 
     [Theory]

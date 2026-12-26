@@ -37,13 +37,21 @@ public sealed class HelperTests : IDisposable
     [InlineData("C:drive-relative.uasset")]
     [InlineData("\\\\server\\share\\a.uasset")]
     [InlineData("\\\\?\\C:\\a.uasset")]
-    [InlineData("//server/share/a.uasset")]
     [InlineData("\\??\\UNC\\server\\share\\a.uasset")]
     [InlineData("\\??\\C:\\a.uasset")]
-    [InlineData("/??/UNC/server/share/a.uasset")]
     [InlineData("C:\\mods\\a.pak:hidden.pak")]
     public void Absolute_RefusesBlankRelativeAndNetworkPaths(string path)
     {
+        Assert.Throws<McpException>(() => ToolPaths.Absolute(path, "file"));
+    }
+
+    [Theory]
+    [InlineData("//server/share/a.uasset")]
+    [InlineData("/??/UNC/server/share/a.uasset")]
+    public void Absolute_RefusesNetworkPathsWithForwardSlashes_OnWindows(string path)
+    {
+        if (!OperatingSystem.IsWindows()) return; // elsewhere these are plain local paths
+
         Assert.Throws<McpException>(() => ToolPaths.Absolute(path, "file"));
     }
 
@@ -107,10 +115,11 @@ public sealed class HelperTests : IDisposable
         Directory.CreateDirectory(real);
         File.WriteAllText(Path.Combine(real, "a.pak"), "x");
         var link = _folder.Combine("link");
-        _links.MakeJunction(link, real);
+        _links.MakeFolderLink(link, real);
 
         Assert.Throws<ArgException>(() => OutputPaths.RefuseSame(Path.Combine(real, "a.pak"), Path.Combine(link, "a.pak"), "pak", "output"));
-        Assert.Throws<ArgException>(() => OutputPaths.RefuseSame(Path.Combine(link, "a.pak"), Path.Combine(real, "A.PAK"), "pak", "output"));
+        if (OperatingSystem.IsWindows()) Assert.Throws<ArgException>(() => OutputPaths.RefuseSame(Path.Combine(link, "a.pak"), Path.Combine(real, "A.PAK"), "pak", "output"));
+        else OutputPaths.RefuseSame(Path.Combine(link, "a.pak"), Path.Combine(real, "A.PAK"), "pak", "output");
         OutputPaths.RefuseSame(Path.Combine(real, "a.pak"), Path.Combine(link, "b.pak"), "pak", "output");
     }
 
@@ -145,7 +154,7 @@ public sealed class HelperTests : IDisposable
         var elsewhere = _folder.Combine("elsewhere");
         Directory.CreateDirectory(folder);
         Directory.CreateDirectory(elsewhere);
-        _links.MakeJunction(Path.Combine(elsewhere, "into"), folder);
+        _links.MakeFolderLink(Path.Combine(elsewhere, "into"), folder);
 
         Assert.Throws<ArgException>(() => OutputPaths.RefuseInside(Path.Combine(elsewhere, "into", "out.pak"), folder, "output", "source"));
         OutputPaths.RefuseInside(Path.Combine(elsewhere, "out.pak"), folder, "output", "source");

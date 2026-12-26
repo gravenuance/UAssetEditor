@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text;
 using Microsoft.Win32.SafeHandles;
 
 namespace UAssetEditor.Core;
@@ -154,42 +155,30 @@ public static class FinalPaths
         return FileKey(first) is { } firstKey && firstKey == FileKey(second);
     }
 
-    /// <summary>A name for the file itself, shared by every hard link to it (volume and file id); null when no file is there
-    /// or on a system other than Windows.</summary>
+    /// <summary>A name for the file itself, shared by every hard link to it (volume and file id, or device and inode); null when
+    /// no file is there or on a system other than Windows and Linux.</summary>
     /// <exception cref="PathNotPlaceableException">A file is there but its id cannot be read.</exception>
     public static string? FileKey(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        if (!OperatingSystem.IsWindows() || !File.Exists(path)) return null;
+        if (!File.Exists(path)) return null;
+        if (OperatingSystem.IsLinux()) return LinuxFileId(path);
+        if (!OperatingSystem.IsWindows()) return null;
         var info = InformationOf(path);
         return string.Create(CultureInfo.InvariantCulture, $"{info.VolumeSerialNumber:x8}:{info.FileIndexHigh:x8}{info.FileIndexLow:x8}");
     }
 
-    /// <summary>True when <paramref name="path"/> lies inside <paramref name="folder"/> once both are resolved; the folder itself is not inside.</summary>
+    /// <summary>True when a file moved to <paramref name="path"/> would lie inside <paramref name="folder"/>, both resolved. A link at
+    /// <paramref name="path"/> itself is not followed, since the move replaces it. The folder itself is not inside.</summary>
     public static bool IsInside(string path, string folder)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentException.ThrowIfNullOrWhiteSpace(folder);
 
-        return Resolve(path).StartsWith(FolderRoot(folder), PathComparison);
-    }
-
-    /// <summary>True when writing <paramref name="path"/> in place changes a file inside <paramref name="folder"/>: it lies
-    /// inside, or is a hard link to a file there. A file written to a staging name and moved over the path changes no other
-    /// link, so <see cref="IsInside"/> is the check for that.</summary>
-    /// <exception cref="PathNotPlaceableException">The path is a file with other hard links on the folder's volume whose names cannot be listed.</exception>
-    public static bool ReachesInto(string path, string folder)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        ArgumentException.ThrowIfNullOrWhiteSpace(folder);
-
-        var root = FolderRoot(folder);
-        var resolved = Resolve(path);
-        if (resolved.StartsWith(root, PathComparison)) return true;
-        // Hard links never leave their volume, so a folder on another volume holds none of them.
-        if (!OperatingSystem.IsWindows() || !File.Exists(resolved) || !string.Equals(Path.GetPathRoot(resolved), Path.GetPathRoot(root), PathComparison)) return false;
-        return HardLinkNamesOf(resolved).Any(name => name.StartsWith(root, PathComparison));
+        var full = Path.GetFullPath(path);
+        return Path.GetDirectoryName(full) is { } parent
+            && Path.Combine(Resolve(parent), Path.GetFileName(full)).StartsWith(FolderRoot(folder), PathComparison);
     }
 
     // A root such as C:\ keeps its separator when trimmed, so one is added only where it is missing.
@@ -199,6 +188,31 @@ public static class FinalPaths
         return Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
     }
 
+    private const int CurrentFolder = -100; // AT_FDCWD
+    private const uint StatxInode = 0x100;
+    private const int StatxSize = 256;
+    private const int StatxInodeOffset = 32;
+    private const int StatxDeviceMajorOffset = 136;
+    private const int StatxDeviceMinorOffset = 140;
+
+    // statx and not stat: its struct has one layout on every architecture.
+    private static string LinuxFileId(string path)
+    {
+        var stat = new byte[StatxSize];
+        if (statx(CurrentFolder, Encoding.UTF8.GetBytes(path + '\0'), 0, StatxInode, stat) != 0)
+            throw PathNotPlaceableException.Unplaceable(path, $"its file id cannot be read: {Marshal.GetPInvokeErrorMessage(Marshal.GetLastPInvokeError())}");
+        if ((BitConverter.ToUInt32(stat, 0) & StatxInode) == 0)
+            throw PathNotPlaceableException.Unplaceable(path, "its file system gives no file id");
+
+        var major = BitConverter.ToUInt32(stat, StatxDeviceMajorOffset);
+        var minor = BitConverter.ToUInt32(stat, StatxDeviceMinorOffset);
+        return string.Create(CultureInfo.InvariantCulture, $"{major:x8}{minor:x8}:{BitConverter.ToUInt64(stat, StatxInodeOffset):x16}");
+    }
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("libc", SetLastError = true)]
+    private static extern int statx(int folder, byte[] path, int flags, uint mask, [Out] byte[] stat);
+
     private static ByHandleFileInformation InformationOf(string path)
     {
         using var handle = OpenForQuery(path);
@@ -207,52 +221,12 @@ public static class FinalPaths
             : throw PathNotPlaceableException.Unplaceable(path, $"its file id cannot be read: {Marshal.GetPInvokeErrorMessage(Marshal.GetLastPInvokeError())}");
     }
 
-    // Every name of a file with more than one, as drive paths; none for a file with one name.
-    private static List<string> HardLinkNamesOf(string resolved)
-    {
-        if (InformationOf(resolved).NumberOfLinks <= 1) return [];
-
-        // The names come relative to the volume, which Resolve has already given as a drive; a network path has none.
-        if (!(resolved.Length >= 3 && char.IsAsciiLetter(resolved[0]) && resolved[1] == ':'))
-            throw PathNotPlaceableException.Unplaceable(resolved, "it has other hard links on a network volume, whose names cannot be listed");
-        var drive = resolved[..2];
-        return ListHardLinks(resolved)?.Select(name => drive + name).ToList()
-            ?? throw PathNotPlaceableException.Unplaceable(resolved, $"its other hard links cannot be listed: {Marshal.GetPInvokeErrorMessage(Marshal.GetLastPInvokeError())}");
-    }
-
-    private const int ErrorHandleEof = 38;
-
-    // Room for the longest path Windows has, so no name is ever cut short and retried; any failure but the end is "cannot list".
-    private static List<string>? ListHardLinks(string path)
-    {
-        var buffer = new char[short.MaxValue + 1];
-        var length = (uint)buffer.Length;
-        var find = FindFirstFileNameW(path, 0, ref length, buffer);
-        if (find == InvalidHandle) return null;
-
-        try
-        {
-            var names = new List<string>();
-            do
-            {
-                var end = Array.IndexOf(buffer, '\0');
-                names.Add(new string(buffer, 0, end < 0 ? buffer.Length : end));
-                length = (uint)buffer.Length;
-            }
-            while (FindNextFileNameW(find, ref length, buffer));
-            return Marshal.GetLastPInvokeError() == ErrorHandleEof ? names : null;
-        }
-        finally
-        {
-            FindClose(find);
-        }
-    }
-
-    private static readonly IntPtr InvalidHandle = new(-1);
-
     /// <summary>The comparison the platform's file names follow.</summary>
     public static StringComparison PathComparison =>
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+
+    /// <summary><see cref="PathComparison"/> for sets and dictionaries keyed by path.</summary>
+    public static StringComparer PathComparer { get; } = StringComparer.FromComparison(PathComparison);
 
     // Other systems: follow each link part by part, as realpath does. The Windows path above asks the file system instead.
     internal static string ResolveLinks(string existing, Func<string, string?> linkTargetOf, LinkBudget budget)
@@ -379,18 +353,4 @@ public static class FinalPaths
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetFileInformationByHandle(SafeFileHandle file, out ByHandleFileInformation information);
-
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr FindFirstFileNameW(string fileName, uint flags, ref uint stringLength, [Out] char[] linkName);
-
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool FindNextFileNameW(IntPtr findStream, ref uint stringLength, [Out] char[] linkName);
-
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [DllImport("kernel32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool FindClose(IntPtr findHandle);
 }

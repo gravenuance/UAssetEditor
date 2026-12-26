@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Win32;
 using UAssetAPI;
 using UAssetAPI.UnrealTypes;
+using UAssetEditor.Core;
 using UAssetEditor.Core.AssetSources;
 using UAssetEditor.Core.AssetSources.IoStore;
 using UAssetEditor.Core.Games;
@@ -150,6 +151,14 @@ public sealed partial class PackFolderViewModel : ObservableObject, IDisposable
         _cts = new CancellationTokenSource();
         try
         {
+            // The next pack would take the output in as one of its files.
+            var (output, source) = (OutputPath, SourceFolder);
+            if (await Task.Run(() => FinalPaths.IsInside(output, source)))
+            {
+                Status = "The output must not be inside the source folder.";
+                return;
+            }
+
             if (IsIoStoreFormat)
                 await RunIoStoreAsync(_cts.Token);
             else

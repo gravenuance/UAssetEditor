@@ -9,7 +9,62 @@ permissions:
   contents: read
 
 jobs:
+  # The command-line tool and the MCP server for Linux, built and tested there; the desktop app is Windows only.
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Test Core and the MCP server (Release)
+        run: |
+          for suite in Core Mcp; do
+            project="tests/UAssetEditor.$suite.Tests/UAssetEditor.$suite.Tests.csproj"
+            dotnet restore "$project" --locked-mode
+            dotnet build "$project" -c Release --no-restore
+            dotnet test "$project" -c Release --no-build
+          done
+
+      - name: Publish and pack
+        run: |
+          out=UAssetEditor-linux-x64
+          for project in Cli Mcp; do
+            dotnet publish "src/UAssetEditor.$project/UAssetEditor.$project.csproj" -c Release -p:ToolRuntime=linux-x64 -o "publish/$project"
+          done
+          mkdir "$out"
+          install -m 755 publish/Cli/UAssetEditor.Cli "$out/uacli"
+          install -m 755 publish/Mcp/UAssetEditor.Mcp "$out/UAssetEditor.Mcp"
+          install -m 644 LICENSE THIRD_PARTY_NOTICES.md "$out"
+          "$out/UAssetEditor.Mcp" --version
+          "$out/uacli" --help > /dev/null
+          tar -czf "$out.tar.gz" --owner=0 --group=0 "$out"
+
+      # The tests use the tools beside the sources; only a packed program extracts its own. Hence outside the checkout.
+      - name: Check the packed uacli's bundled pak worker and retoc
+        run: |
+          check="$RUNNER_TEMP/check"
+          mkdir -p "$check/src/Content"
+          tar -xzf UAssetEditor-linux-x64.tar.gz -C "$check"
+          cd "$check"
+          export UASSETEDITOR_CACHE_DIR="$check/cache"
+          echo hello > src/Content/A.txt
+          UAssetEditor-linux-x64/uacli pack src mod.pak
+          UAssetEditor-linux-x64/uacli unpack mod.pak out
+          cmp src/Content/A.txt out/Content/A.txt
+          UAssetEditor-linux-x64/uacli pack src mod_P.utoc --version VER_UE5_3
+          test -s mod_P.utoc
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux
+          path: UAssetEditor-linux-x64.tar.gz
+          if-no-files-found: error
+
   release:
+    needs: linux
     runs-on: windows-latest
     permissions:
       contents: write # create the release
@@ -17,6 +72,7 @@ jobs:
       attestations: write # store it
     env:
       EXE: src/UAssetEditor.App/bin/Release/net11.0-windows/publish/win-x64/UAssetEditor.App.exe
+      LINUX: UAssetEditor-linux-x64.tar.gz
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -63,19 +119,28 @@ jobs:
           $section = if ($endOffset) { $rest[0..($endOffset - 1)] } else { $rest }
           $section -join "`n" | Out-File -FilePath release-notes.md -Encoding utf8
 
-      # Published as a file next to the exe (sha256sum format, so `sha256sum -c` checks it) and
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: linux
+
+      # Published as a file next to each download (sha256sum format, so `sha256sum -c` checks it) and
       # in the notes, so a download can be checked without trusting the release page's tooling.
-      - name: Checksum
+      - name: Checksums
         shell: pwsh
         run: |
-          $hash = (Get-FileHash $env:EXE -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  UAssetEditor.App.exe`n" | Out-File -FilePath UAssetEditor.App.exe.sha256 -Encoding ascii -NoNewline
-          "`n`nSHA-256 of ``UAssetEditor.App.exe``: ``$hash``" | Out-File -FilePath release-notes.md -Append -Encoding utf8
+          foreach ($file in $env:EXE, $env:LINUX) {
+            $name = Split-Path $file -Leaf
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash  $name`n" | Out-File -FilePath "$name.sha256" -Encoding ascii -NoNewline
+            "`n`nSHA-256 of ``$name``: ``$hash``" | Out-File -FilePath release-notes.md -Append -Encoding utf8
+          }
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: ${{ env.EXE }}
+          subject-path: |
+            ${{ env.EXE }}
+            ${{ env.LINUX }}
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
@@ -84,3 +149,5 @@ jobs:
           files: |
             ${{ env.EXE }}
             UAssetEditor.App.exe.sha256
+            ${{ env.LINUX }}
+            UAssetEditor-linux-x64.tar.gz.sha256
