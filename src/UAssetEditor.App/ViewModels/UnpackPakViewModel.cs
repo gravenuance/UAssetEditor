@@ -62,7 +62,7 @@ public sealed partial class UnpackPakViewModel : ObservableObject, IDisposable
 
             var result = await Task.Run(() =>
             {
-                using var source = new PakAssetSource(sourcePath, aesKey, variant: _pakVariant);
+                using var source = new PakAssetSource(sourcePath, aesKey, variant: _pakVariant, downloadCancellation: _cts.Token);
                 ProgressTotal = source.ListAllEntries().Count;
                 return PakUnpacker.Unpack(source, destination, progress: progress, cancellationToken: _cts.Token);
             }, _cts.Token);

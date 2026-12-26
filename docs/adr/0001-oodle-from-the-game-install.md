@@ -1,6 +1,6 @@
 # 0001: Oodle comes from the user's game install, not from us
 
-**Status:** Accepted · **Date:** 2026-11-18
+**Status:** Accepted, amended by [0002](0002-download-oodle-as-a-last-resort.md) (a download when both sources below have none) · **Date:** 2026-11-18
 
 ## Context
 

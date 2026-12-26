@@ -198,7 +198,7 @@ public sealed class PakVariantTests : IDisposable
         }
 
         using var repacked = new PakAssetSource(output, Key, variant: PakVariant.MarvelRivals);
-        using var bytes = repacked.ReadOriginalBytes("Marvel/Content/Foo.uasset");
+        using var bytes = repacked.ReadOriginalBytes("Marvel/Content/Foo.uasset", TestContext.Current.CancellationToken);
         Assert.Equal(Contents, bytes.Memory.ToArray());
     }
 
@@ -228,11 +228,11 @@ public sealed class PakVariantTests : IDisposable
         var withoutKey = Record.Exception(() =>
         {
             using var unkeyed = new PakAssetSource(output, null, variant: PakVariant.MarvelRivals);
-            using var bytes = unkeyed.ReadOriginalBytes("Marvel/Content/Foo.uasset");
+            using var bytes = unkeyed.ReadOriginalBytes("Marvel/Content/Foo.uasset", TestContext.Current.CancellationToken);
             readWithoutKey = bytes.Memory.ToArray();
         });
         using var keyed = new PakAssetSource(output, Key, variant: PakVariant.MarvelRivals);
-        using var read = keyed.ReadOriginalBytes("Marvel/Content/Foo.uasset");
+        using var read = keyed.ReadOriginalBytes("Marvel/Content/Foo.uasset", TestContext.Current.CancellationToken);
 
         Assert.True(withoutKey != null || !Contents.AsSpan().SequenceEqual(readWithoutKey), "the repack is readable without the key, so it was not encrypted");
         Assert.Equal(Contents, read.Memory.ToArray());

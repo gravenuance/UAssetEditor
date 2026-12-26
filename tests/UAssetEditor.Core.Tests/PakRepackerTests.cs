@@ -60,7 +60,7 @@ public class PakRepackerTests
             Assert.Equal(files.Keys.OrderBy(k => k, StringComparer.Ordinal), check.ListAllEntries().OrderBy(k => k, StringComparer.Ordinal));
             foreach (var (path, expectedBytes) in files)
             {
-                using var rented = check.ReadOriginalBytes(path);
+                using var rented = check.ReadOriginalBytes(path, TestContext.Current.CancellationToken);
                 Assert.Equal(expectedBytes, rented.ToArray());
             }
         }
@@ -132,16 +132,16 @@ public class PakRepackerTests
                 // both funnel through ExtractEntry for the temp copy; writing to it here stands in
                 // for what UAsset.Write(tempPath) would have done, without needing real UAssetAPI-
                 // parseable content for this test.
-                var tempPath = source.ExtractEntry("Content/Edited.uasset");
+                var tempPath = source.ExtractEntry("Content/Edited.uasset", TestContext.Current.CancellationToken);
                 File.WriteAllBytes(tempPath, editedBytes);
 
                 PakRepacker.Build(source, outputPath);
             }
 
             using var check = new PakAssetSource(outputPath, largePakThresholdBytes: long.MaxValue);
-            using (var rented = check.ReadOriginalBytes("Content/Edited.uasset"))
+            using (var rented = check.ReadOriginalBytes("Content/Edited.uasset", TestContext.Current.CancellationToken))
                 Assert.Equal(editedBytes, rented.ToArray());
-            using (var rented = check.ReadOriginalBytes("Content/Untouched.uasset"))
+            using (var rented = check.ReadOriginalBytes("Content/Untouched.uasset", TestContext.Current.CancellationToken))
                 Assert.Equal(untouchedBytes, rented.ToArray());
         }
         finally

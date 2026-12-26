@@ -25,9 +25,9 @@ public class PakPackerTests
             Assert.Equal(
                 new[] { "Foo.uasset", "Sub/Bar.uasset" },
                 check.ListAllEntries().OrderBy(e => e, StringComparer.Ordinal));
-            using (var rented = check.ReadOriginalBytes("Foo.uasset"))
+            using (var rented = check.ReadOriginalBytes("Foo.uasset", TestContext.Current.CancellationToken))
                 Assert.Equal(Encoding.UTF8.GetBytes("foo-uasset"), rented.ToArray());
-            using (var rented = check.ReadOriginalBytes("Sub/Bar.uasset"))
+            using (var rented = check.ReadOriginalBytes("Sub/Bar.uasset", TestContext.Current.CancellationToken))
                 Assert.Equal(Encoding.UTF8.GetBytes("bar-uasset"), rented.ToArray());
         }
         finally
@@ -101,7 +101,7 @@ public class PakPackerTests
 
             Assert.False(result.HasFailures);
             using var check = new PakAssetSource(outputPath, key, variant: PakVariant.MarvelRivals);
-            using var rented = check.ReadOriginalBytes("Foo.uasset");
+            using var rented = check.ReadOriginalBytes("Foo.uasset", TestContext.Current.CancellationToken);
             Assert.Equal(Encoding.UTF8.GetBytes("foo"), rented.ToArray());
             Assert.ThrowsAny<Exception>(() => PakMountPointReader.Read(outputPath, key, PakVariant.Standard));
         }

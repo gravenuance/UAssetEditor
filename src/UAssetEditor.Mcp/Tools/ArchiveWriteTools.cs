@@ -25,7 +25,7 @@ internal sealed partial class ArchiveWriteTools(MappingsStore store, ILogger<Arc
     private static readonly string[] RivalsPackSwitches = ["obfuscate", "kawaiiPhysics", "patchDefaultHiddenMats", "defaultHiddenMaterialBitmaps"];
 
     [McpServerTool(Name = "unpack_pak", ReadOnly = false, Idempotent = true, Destructive = true, OpenWorld = false)]
-    [Description("Extracts the entries of a .pak whose path contains filter into a folder, keeping their internal paths. The filter is required because a real game pak holds tens of GB and hundreds of thousands of entries: find the exact entry path with pak_list first. Refuses to extract more than maxFiles entries, and to overwrite an existing file unless overwrite is true. Progress is reported. Windows only." + Untrusted.Note)]
+    [Description("Extracts the entries of a .pak whose path contains filter into a folder, keeping their internal paths. The filter is required because a real game pak holds tens of GB and hundreds of thousands of entries: find the exact entry path with pak_list first. Refuses to extract more than maxFiles entries, and to overwrite an existing file unless overwrite is true. Entries compressed with Oodle may first download that library, once. Progress is reported. Windows only." + Untrusted.Note)]
     public async Task<UnpackResult> UnpackPakAsync(
         [Description("Absolute path of the .pak.")] string pak,
         [Description("Absolute path of the folder to extract into; created if missing.")] string destination,

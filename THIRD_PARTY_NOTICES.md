@@ -5,7 +5,7 @@ This project embeds prebuilt third-party binaries in its single-file publish out
 ## Oodle (not distributed)
 
 - **What**: `oo2core_<n>_win64.dll`, the Oodle compression library by Epic Games Tools (RAD Game Tools), which legacy Unreal 4 paks such as Days Gone's use (`COMPRESS_Custom`).
-- **Not included**: it is proprietary, so neither this repository nor any release contains it. The app loads the user's own copy, from `REPAK_OODLE_DLL` or the game's install (README, "Oodle-compressed paks"; `docs/adr/0001-oodle-from-the-game-install.md`).
+- **Not included**: it is proprietary, so neither this repository nor any release contains it. The app loads the user's own copy, from `REPAK_OODLE_DLL` or the game's install; when there is none, it downloads version 2.9.10 to the user's machine from https://github.com/WorkingRobot/OodleUE @ `1ec9083`, which states that its files fall under the Unreal Engine EULA (README, "Oodle-compressed paks"; `docs/adr/0002-download-oodle-as-a-last-resort.md`). The bundled retoc downloads the same version from the same mirror when an IoStore container needs it.
 
 ## retoc
 

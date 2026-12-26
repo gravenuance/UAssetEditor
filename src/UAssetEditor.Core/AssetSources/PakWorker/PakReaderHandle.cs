@@ -14,8 +14,8 @@ namespace UAssetEditor.Core.AssetSources.PakWorker;
 /// respawn-and-reopen story; <c>PakWriterHandle</c> (Phase 2) cannot offer the same
 /// guarantee, since a pak writer session has no append/resume capability.
 /// <para>
-/// A read that fails for want of an Oodle DLL looks for one near the pak and, when it finds one the worker does not
-/// hold, moves this reader (and only it) to the worker that does, see <see cref="PakWorkerProcess.ForOodleLibrary"/>.
+/// A read that fails for want of an Oodle DLL looks for one near the pak, else downloads it, and, when the worker does not
+/// hold that one, moves this reader (and only it) to the worker that does, see <see cref="PakWorkerProcess.ForOodleLibrary"/>.
 /// </para>
 /// <para>
 /// The worker, the session id and the open state change together under one lock, so reads, reopens, moves and
@@ -28,6 +28,7 @@ public sealed partial class PakReaderHandle : IDisposable
     private readonly byte[]? _aesKey;
     private readonly PakVariant _variant;
     private readonly Func<string, OodleLookup> _locateOodle;
+    private readonly OodleDownload? _oodleDownload;
 #pragma warning disable CA2213 // holds no OS handle (AvailableWaitHandle is never used); disposing it would break a caller still waiting on it
     private readonly SemaphoreSlim _gate = new(1, 1);
 #pragma warning restore CA2213
@@ -41,19 +42,24 @@ public sealed partial class PakReaderHandle : IDisposable
     /// <summary>The session died with a worker and has not been reopened yet.</summary>
     private bool _sessionLost;
 
+    /// <summary>Where an Oodle library is fetched from when none is found; null never downloads.</summary>
+    internal OodleDownload? OodleDownload => _oodleDownload;
+
     public string MountPoint { get; private set; } = "";
     public PakVersion Version { get; private set; }
     public IReadOnlyList<string> Entries { get; private set; } = Array.Empty<string>();
 
     /// <param name="variant">The pak format of the game the pak comes from; a Marvel Rivals pak is unreadable as <see cref="PakVariant.Standard"/>.</param>
     public PakReaderHandle(PakWorkerProcess process, string pakPath, byte[]? aesKey, PakVariant variant = PakVariant.Standard)
-        : this(process, pakPath, aesKey, static path => OodleLibrary.Locate(path), variant)
+        : this(process, pakPath, aesKey, static path => OodleLibrary.Locate(path), variant, OodleDownload.Shared)
     {
     }
 
     /// <summary><paramref name="locateOodle"/> finds the pak's Oodle DLL, only once a read has failed for want of one (a test seam: the real lookup depends on the machine).</summary>
-    internal PakReaderHandle(PakWorkerProcess process, string pakPath, byte[]? aesKey, Func<string, OodleLookup> locateOodle, PakVariant variant = PakVariant.Standard)
+    /// <param name="oodleDownload">Asked when the lookup finds nothing; null never downloads.</param>
+    internal PakReaderHandle(PakWorkerProcess process, string pakPath, byte[]? aesKey, Func<string, OodleLookup> locateOodle, PakVariant variant = PakVariant.Standard, OodleDownload? oodleDownload = null)
     {
+        _oodleDownload = oodleDownload;
         _process = process;
         _client = new PakWorkerClient(process);
         _pakPath = pakPath;
@@ -99,7 +105,9 @@ public sealed partial class PakReaderHandle : IDisposable
     }
 
     /// <summary>Returns a pooled buffer (see <see cref="RentedBuffer"/>) - callers must dispose it once they're done with the entry's bytes.</summary>
-    public async Task<RentedBuffer> ReadEntryAsync(string entryPath, CancellationToken cancellationToken = default)
+    /// <param name="cancellationToken">Ends the read at any point; one already sent costs the worker, and with it every session in it.</param>
+    /// <param name="downloadCancellation">Ends only a wait for an Oodle download, which leaves the worker and this session usable.</param>
+    public async Task<RentedBuffer> ReadEntryAsync(string entryPath, CancellationToken cancellationToken = default, CancellationToken downloadCancellation = default)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -107,7 +115,7 @@ public sealed partial class PakReaderHandle : IDisposable
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) == 1, this);
             if (!_opened) throw new InvalidOperationException("PakReaderHandle.OpenAsync must be called first.");
 
-            return await ReadLockedAsync(entryPath, cancellationToken).ConfigureAwait(false);
+            return await ReadLockedAsync(entryPath, downloadCancellation, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -115,7 +123,7 @@ public sealed partial class PakReaderHandle : IDisposable
         }
     }
 
-    private async Task<RentedBuffer> ReadLockedAsync(string entryPath, CancellationToken cancellationToken)
+    private async Task<RentedBuffer> ReadLockedAsync(string entryPath, CancellationToken downloadCancellation, CancellationToken cancellationToken)
     {
         try
         {
@@ -127,7 +135,7 @@ public sealed partial class PakReaderHandle : IDisposable
             if (!OodleLibrary.IsMissingError(response.Error))
                 throw new InvalidOperationException(response.Error ?? $"Failed to read '{entryPath}'.");
 
-            return await ReadWithFoundOodleAsync(entryPath, response.Error, cancellationToken).ConfigureAwait(false);
+            return await ReadWithFoundOodleAsync(entryPath, response.Error, downloadCancellation, cancellationToken).ConfigureAwait(false);
         }
         catch (PakWorkerCrashedException)
         {
@@ -175,14 +183,20 @@ public sealed partial class PakReaderHandle : IDisposable
     }
 
     /// <summary>
-    /// The worker has no usable Oodle DLL, so look for one near the pak now (not on every open: most paks never need it;
+    /// The worker has no usable Oodle DLL, so look for one near the pak now, else download it (not on every open: most paks never need it;
     /// once per reader, since a failed search would repeat for every entry). A DLL held by another worker moves this
     /// reader there and the read is made once more; otherwise, or when that fails too, the failure is explained.
     /// </summary>
-    private async Task<RentedBuffer> ReadWithFoundOodleAsync(string entryPath, string? firstError, CancellationToken cancellationToken)
+    private async Task<RentedBuffer> ReadWithFoundOodleAsync(string entryPath, string? firstError, CancellationToken downloadCancellation, CancellationToken cancellationToken)
     {
         // Only a found DLL is kept: a failed search is repeated by the next read, so a DLL the user adds meanwhile is found (as OodleLibrary promises).
         var oodle = _oodle ?? _locateOodle(_pakPath);
+        if (oodle == OodleLibrary.NotFound && _oodleDownload != null) // a rejected REPAK_OODLE_DLL is the user's to fix, not to work around
+        {
+            using var either = CancellationTokenSource.CreateLinkedTokenSource(downloadCancellation, cancellationToken);
+            oodle = await _oodleDownload.GetAsync(either.Token).ConfigureAwait(false);
+        }
+
         if (oodle.Path != null) _oodle = oodle;
         var error = firstError;
         var worker = oodle.Path != null ? _process.ForOodleLibrary(oodle.Path) : _process;

@@ -9,11 +9,13 @@ namespace UAssetEditor.Core.AssetSources.PakWorker;
 /// <summary>What <see cref="OodleLibrary.Locate"/> found: the DLL to hand the pak worker, or why there is none.</summary>
 /// <param name="Path">The full path of a usable <c>oo2core_*_win64.dll</c>, else null.</param>
 /// <param name="RejectedEnvironmentValue">What <c>REPAK_OODLE_DLL</c> held when it is set but is not a usable DLL; the lookup then stops there instead of guessing.</param>
-public sealed record OodleLookup(string? Path, string? RejectedEnvironmentValue = null);
+/// <param name="DownloadFailure">Why <see cref="OodleDownload"/> could not fetch one, when it was tried.</param>
+public sealed record OodleLookup(string? Path, string? RejectedEnvironmentValue = null, string? DownloadFailure = null);
 
 /// <summary>
 /// Finds the user's own Oodle DLL for legacy paks that use it (Days Gone). Oodle is Epic/RAD's proprietary library,
 /// so it is never bundled: the order is <c>REPAK_OODLE_DLL</c>, else a copy inside the install of the game the pak is in.
+/// When both have none, <see cref="PakReaderHandle"/> turns to <see cref="OodleDownload"/>.
 /// Only a regular file named <c>oo2core_&lt;n&gt;_win64.dll</c> is accepted, and neither PATH nor the working folder is searched.
 /// </summary>
 public static partial class OodleLibrary
@@ -72,6 +74,7 @@ public static partial class OodleLibrary
 
         if (lookup.Path != null) return $"Could not load {lookup.Path}. Use a 64-bit {FilePattern}.";
         if (lookup.RejectedEnvironmentValue != null) return $"{EnvironmentVariable} is not an existing {FilePattern} file. Fix or unset it.";
+        if (lookup.DownloadFailure != null) return $"Oodle could not be downloaded: {lookup.DownloadFailure}. Try again later, or point {EnvironmentVariable} at an {FilePattern}.";
         return $"Oodle DLL not found. Point {EnvironmentVariable} at the game's {FilePattern}.";
     }
 

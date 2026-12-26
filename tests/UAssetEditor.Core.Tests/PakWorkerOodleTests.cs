@@ -1,5 +1,6 @@
 using System.Text;
 using UAssetAPI;
+using UAssetEditor.Core.AssetSources;
 using UAssetEditor.Core.AssetSources.PakWorker;
 
 [assembly: AssemblyFixture(typeof(UAssetEditor.Core.Tests.PakWorkerTestHooks))]
@@ -361,6 +362,88 @@ public sealed class PakWorkerOodleTests : IClassFixture<CleanWorkerFolder>, IDis
 
         Assert.StartsWith("Oodle DLL not found", first.Message, StringComparison.Ordinal);
         Assert.Equal(CouldNotLoad(dll), second.Message);
+    }
+
+    [Fact]
+    public async Task ReadEntry_WithNoDllFound_ReadsWithTheDownloadedOne()
+    {
+        using var download = new FakeOodleDownload();
+        using var pak = new TempPak(OodlePaks.CreateOodleMarked());
+        using var reader = new PakReaderHandle(_worker, pak.Path, null, _ => OodleLibrary.NotFound, oodleDownload: download.Download);
+
+        var ex = await ReadFailureAsync(reader);
+
+        Assert.Equal(CouldNotLoad(download.LibraryPath), ex.Message); // the fake library is not a real DLL, so naming it is as far as a read gets
+        Assert.Equal(download.LibraryPath, (await StateAsync(_worker.ForOodleLibrary(download.LibraryPath))).Variable);
+    }
+
+    [Fact]
+    public async Task ReadEntry_WhenTheDownloadFails_SaysWhyAndWhatToDo()
+    {
+        using var download = new FakeOodleDownload();
+        download.Server.Answer = _ => new HttpResponseMessage(System.Net.HttpStatusCode.NotFound);
+        using var pak = new TempPak(OodlePaks.CreateOodleMarked());
+        using var reader = new PakReaderHandle(_worker, pak.Path, null, _ => OodleLibrary.NotFound, oodleDownload: download.Download);
+
+        var ex = await ReadFailureAsync(reader);
+
+        Assert.Equal("Oodle could not be downloaded: the server answered 404. Try again later, or point REPAK_OODLE_DLL at an oo2core_*_win64.dll.", ex.Message);
+    }
+
+    [Theory]
+    [InlineData("D:/Game/oo2core_9_win64.dll", null)]
+    [InlineData(null, "D:/nope.dll")]
+    public async Task ReadEntry_WithADllFoundOrARejectedVariable_NeverDownloads(string? found, string? rejected)
+    {
+        using var download = new FakeOodleDownload();
+        using var pak = new TempPak(OodlePaks.CreateOodleMarked());
+        using var reader = new PakReaderHandle(_worker, pak.Path, null, _ => new OodleLookup(found, rejected), oodleDownload: download.Download);
+
+        await ReadFailureAsync(reader);
+
+        Assert.Empty(download.Server.Requests);
+    }
+
+    [Fact]
+    public void Reader_AsTheFrontEndsMakeIt_MayDownload()
+    {
+        using var reader = new PakReaderHandle(_worker, "any.pak", null);
+
+        Assert.Same(OodleDownload.Shared, reader.OodleDownload);
+    }
+
+    [Fact]
+    public async Task Unpack_CancelledWhileOodleDownloads_StopsAndLeavesTheWorkerAlone()
+    {
+        using var cancel = new CancellationTokenSource();
+        using var download = new FakeOodleDownload();
+        download.Server.Answer = _ =>
+        {
+            cancel.Cancel();
+            throw new OperationCanceledException(cancel.Token);
+        };
+        using var pak = new TempPak(OodlePaks.CreateOodleMarked());
+        var before = await StateAsync(_worker);
+        using var reader = new PakReaderHandle(_worker, pak.Path, null, _ => OodleLibrary.NotFound, oodleDownload: download.Download);
+        using var source = new PakAssetSource(reader, pak.Path, null, 0, null, PakVariant.Standard, CancellationToken.None);
+
+        Assert.ThrowsAny<OperationCanceledException>(() => PakUnpacker.Unpack(source, download.ToolsFolder, cancellationToken: cancel.Token));
+
+        Assert.Single(download.Server.Requests);
+        Assert.Equal(before, await StateAsync(_worker));
+    }
+
+    [Fact]
+    public async Task ReadEntry_ThatNeedsNoOodle_NeverDownloads()
+    {
+        using var download = new FakeOodleDownload();
+        using var plain = TestPaks.CreateTemp(new Dictionary<string, byte[]> { ["Foo.uasset"] = Encoding.UTF8.GetBytes("foo-bytes") });
+        using var reader = new PakReaderHandle(_worker, plain.Path, null, _ => OodleLibrary.NotFound, oodleDownload: download.Download);
+        await reader.OpenAsync(TestContext.Current.CancellationToken);
+
+        using var bytes = await reader.ReadEntryAsync("Foo.uasset", TestContext.Current.CancellationToken);
+
+        Assert.Empty(download.Server.Requests);
     }
 }
 

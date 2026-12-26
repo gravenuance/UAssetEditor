@@ -61,7 +61,7 @@ public static class PakUnpacker
                 RefuseLinkBelowDestination(destinationRoot, destinationFinal, folder, entry);
                 Directory.CreateDirectory(folder);
                 RefuseLinkBelowDestination(destinationRoot, destinationFinal, outputPath, entry); // the file itself may be a link
-                using (var rented = source.ReadOriginalBytes(entry))
+                using (var rented = source.ReadOriginalBytes(entry, cancellationToken))
                     File.WriteAllBytes(outputPath, rented.Span);
                 succeeded++;
             }
