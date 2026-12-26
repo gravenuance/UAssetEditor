@@ -6,7 +6,7 @@ An editor for .pak and .uasset files.
 
 ## Build
 
-Requires the exact .NET SDK pinned in `global.json` (11.0.100; no roll-forward, because each SDK patch changes the trimmer package recorded in the lock files).
+Requires the exact .NET SDK pinned in `global.json` (11.0.101; no roll-forward, because each SDK patch changes the trimmer package recorded in the lock files).
 
 ```
 dotnet build UAssetEditor.slnx
@@ -36,12 +36,29 @@ dotnet publish src/UAssetEditor.App/UAssetEditor.App.csproj -p:PublishProfile=Si
 
 The result is a single self-contained `UAssetEditor.App.exe` under `src/UAssetEditor.App/bin/Release/net11.0-windows/publish/win-x64/` - no separate .NET runtime install needed on the target machine.
 
+### Command line and Linux
+
+`uacli` (`src/UAssetEditor.Cli`) does from the command line what the app does; `uacli --help` lists the commands. The app needs Windows, while `uacli` and the MCP server also run on x64 Linux with glibc 2.34 or newer (Ubuntu 22.04, Debian 12).
+
+On Linux, each release has `UAssetEditor-linux-x64.tar.gz` with both programs:
+
+```
+tar -xzf UAssetEditor-linux-x64.tar.gz
+UAssetEditor-linux-x64/uacli --help
+```
+
+To build one yourself, name the platform (`win-x64` or `linux-x64`; either can be built on both systems):
+
+```
+dotnet publish src/UAssetEditor.Cli/UAssetEditor.Cli.csproj -c Release -p:ToolRuntime=linux-x64 -o publish
+```
+
 ### Where files go
 
 | What | Default location | Override |
 |---|---|---|
 | Logs (the MCP server's in `Logs\Mcp`), the retoc and pak worker executables the app extracts on first run, and a downloaded Oodle library (all rebuildable) | `%LOCALAPPDATA%\UAssetEditor\Logs` and `...\Tools` (`$XDG_CACHE_HOME/UAssetEditor` on Linux) | `UASSETEDITOR_CACHE_DIR` |
-| Stored usmaps | `%LOCALAPPDATA%\UAssetEditor\Mappings\<game>` | `UASSETEDITOR_MAPPINGS_DIR` |
+| Stored usmaps | `%LOCALAPPDATA%\UAssetEditor\Mappings\<game>` (`$XDG_DATA_HOME/UAssetEditor/Mappings/<game>` on Linux) | `UASSETEDITOR_MAPPINGS_DIR` |
 | The last session (source path, settings) | `%LOCALAPPDATA%\UAssetEditor\lastSession.json` | none |
 
 Pak extractions for editing and IoStore repacking use the system temp folder and are removed when the pak is closed or the repack ends. Nothing is written next to the executable.
@@ -56,7 +73,9 @@ Some older Unreal 4 games (Days Gone) compress their `.pak` entries with Oodle, 
 
 To avoid the download, for example on a machine that is offline, set `REPAK_OODLE_DLL`. Many games link Oodle into their executable and ship no DLL (Days Gone and Marvel Rivals do not), but others do: Final Fantasy VII Remake keeps `oo2core_7_win64.dll` under `Engine\Binaries\ThirdParty\Oodle\Win64`.
 
-Only a file named `oo2core_<n>_win64.dll` is accepted, and neither `PATH` nor the working folder is searched by this app. A `REPAK_OODLE_DLL` that is not a full path to such a file is an error: it is never passed on to the pak worker, and nothing is downloaded in its place. When the download fails, the error says why; the app asks the server again after a minute at the earliest.
+On Linux the library is `liboo2corelinux64.so.<n>`: the Windows DLL that a game run through Proton may bring cannot be loaded there and is passed over, so in practice it is the download or your own copy.
+
+Only a file with that name is accepted, and neither `PATH` nor the working folder is searched by this app. A `REPAK_OODLE_DLL` that is not a full path to such a file is an error: it is never passed on to the pak worker, and nothing is downloaded in its place. When the download fails, the error says why; the app asks the server again after a minute at the earliest.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the non-obvious design decisions behind the pak worker process, retoc integration, and a few other things that aren't visible just from reading the code top to bottom.
 
@@ -67,7 +86,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the non-obvious design de
 Install: publish the single-file executable, put it wherever the client can start it, and register that path as a stdio server with no arguments.
 
 ```
-dotnet publish src/UAssetEditor.Mcp/UAssetEditor.Mcp.csproj -c Release -r win-x64 -o src/UAssetEditor.Mcp/publish
+dotnet publish src/UAssetEditor.Mcp/UAssetEditor.Mcp.csproj -c Release -p:ToolRuntime=win-x64 -o src/UAssetEditor.Mcp/publish
 ```
 
 ```json
@@ -100,7 +119,7 @@ Tools that write (the client asks first). Every one that can replace something i
 | `pack`, `to_legacy`, `repack` | Write a new `.pak`, `.utoc`/`.ucas` pair, legacy folder or `.pak`; refuse an existing output unless `overwrite=true`. `repack` never changes its source. Windows and x64 Linux only. |
 | `usmap_add` | Copies a dumped `.usmap` into the store; `force=true` replaces a stored build. |
 
-Asset tools take `game` (`rivals`, `ff7r`, `stellarblade`), `engineVersion`, `usmap` and `strict` like the `uacli` global options; with a game and no `usmap` they use the newest stored one and say which. They run on any OS; the pak and IoStore tools need Windows and say so elsewhere. Paths must be absolute and local (network paths are refused). Names, values and log lines in results come from files that may be crafted, so they are cleaned, capped and described to the model as data; results carry a `truncated` flag when a cap applied. AES keys are accepted as input for non-game paks but never returned or logged.
+Asset tools take `game` (`rivals`, `ff7r`, `stellarblade`), `engineVersion`, `usmap` and `strict` like the `uacli` global options; with a game and no `usmap` they use the newest stored one and say which. They run on any OS; the pak and IoStore tools need Windows or x64 Linux and say so elsewhere. Paths must be absolute and local (network paths are refused). Names, values and log lines in results come from files that may be crafted, so they are cleaned, capped and described to the model as data; results carry a `truncated` flag when a cap applied. AES keys are accepted as input for non-game paks but never returned or logged.
 
 ## How this is different from UAssetGUI
 

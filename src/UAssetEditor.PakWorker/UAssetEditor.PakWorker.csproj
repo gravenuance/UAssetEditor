@@ -12,9 +12,9 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net11.0</TargetFramework>
-    <!-- Published single-file for win-x64 (SingleFileRelease). The lock file needs that runtime, and the
+    <!-- Published single-file (SingleFileRelease). The lock file needs the published runtimes, and the
          single-file analyzer on in every build so restore always sees the ILLink pack it pulls in. -->
-    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
     <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
@@ -26,7 +26,7 @@
   <!--
     Oodle (the COMPRESS_Custom codec of legacy UE4 paks - Days Gone's 30GB pak is entirely
     None-or-Oodle) is proprietary and is not shipped: the host finds the user's own
-    oo2core_*_win64.dll (OodleLibrary) or downloads one (OodleDownload) and starts a worker with its path in REPAK_OODLE_DLL
+    library (OodleLibrary) or downloads one (OodleDownload) and starts a worker with its path in REPAK_OODLE_DLL
     (fixed per worker at spawn; PakWorkerProcess.ForOodleLibrary gives each DLL its own worker).
     A copy next to this exe would be dropped by the single-file bundle (NETSDK1236) anyway.
     See THIRD_PARTY_NOTICES.md.

@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+- `uacli` and the MCP server run on x64 Linux (glibc 2.34 or newer), pak and IoStore tools included. Releases carry both in `UAssetEditor-linux-x64.tar.gz` (README, "Command line and Linux"; `docs/adr/0003-cli-and-mcp-server-on-linux.md`). There, `game-log` looks for Marvel Rivals' logs in the game's Proton prefix, and `REPAK_OODLE_DLL` takes a `liboo2corelinux64.so.<n>`.
+- `uacli` can be published as a single file, as the MCP server can: `dotnet publish … -p:ToolRuntime=win-x64` or `linux-x64`.
+
+### Changed
+- Publishing the MCP server names its platform with `-p:ToolRuntime=win-x64` instead of `-r win-x64`, which changed the lock files of the projects it references.
+
+### Fixed
+- On Linux, file paths that differ only in letter case are two files: they no longer share a loaded usmap or a script's ops, and `usmap triage` no longer drops one of them. A stored `.USMAP` is listed there too. A hard link to a file is recognised, so an output cannot overwrite its own source through one.
+
 ## [1.13.0] - 2026-12-26
 
 ### Added

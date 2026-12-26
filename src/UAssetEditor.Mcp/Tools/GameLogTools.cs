@@ -18,7 +18,7 @@ internal static class GameLogTools
     [McpServerTool(Name = "game_log_summary", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false)]
     [Description("Decodes a Marvel Rivals log and summarises it: engine build, whether it crashed, both teams' hero ids, the hero ids loaded just before a crash, the mounted mods, the serialization/fatal error lines and the crash block. Start here when the game crashes. With compareWith (a log of a session that worked) it also lists the mods mounted in only one of the two. Only the summary is returned, never the full text, which holds player ids." + Untrusted.Note)]
     public static async Task<GameLogResult> GameLogSummaryAsync(
-        [Description("Absolute path of the .log; omit for the newest one in %LOCALAPPDATA%\\Marvel\\Saved\\Logs.")] string? log = null,
+        [Description("Absolute path of the .log; omit for the newest one in %LOCALAPPDATA%\\Marvel\\Saved\\Logs (on Linux, in the game's Proton prefix).")] string? log = null,
         [Description("Absolute path of a second .log to compare the mounted mods with.")] string? compareWith = null,
         CancellationToken cancellationToken = default)
     {
