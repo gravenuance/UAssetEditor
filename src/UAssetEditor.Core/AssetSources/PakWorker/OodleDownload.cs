@@ -46,9 +46,9 @@ internal sealed partial class OodleDownload
     /// <summary>How long a failure is repeated without asking the network again: an unpack asks once per entry.</summary>
     private static readonly TimeSpan FailureLifetime = TimeSpan.FromMinutes(1);
 
-    private static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(30);
 
-    private static readonly HttpClient SharedHttp = new(new SocketsHttpHandler { AllowAutoRedirect = false, PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
+    private static readonly HttpClient SharedHttp = new(new SocketsHttpHandler { AllowAutoRedirect = false, ConnectTimeout = TimeSpan.FromSeconds(5), PooledConnectionLifetime = TimeSpan.FromMinutes(5) })
     {
         Timeout = Timeout.InfiniteTimeSpan, // each attempt has its own
     };
@@ -191,7 +191,7 @@ internal sealed partial class OodleDownload
         }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new TimeoutException($"No complete answer from {release.Url} within {AttemptTimeout.TotalSeconds:0} s.", ex);
+            throw new TimeoutException($"No complete answer from {release.Url} in time.", ex);
         }
         catch (IOException ex)
         {

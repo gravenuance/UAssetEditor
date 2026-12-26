@@ -20,9 +20,9 @@ Download it, after the two sources of 0001 (`OodleDownload` in Core, called by `
 
 - **Order.** `REPAK_OODLE_DLL`, the game's install, then the download. A `REPAK_OODLE_DLL` that is set but unusable is still an error: it is never worked around by a download.
 - **Only when needed.** Nothing is fetched until an entry read has failed for want of Oodle.
-- **One exact file.** The address names a commit of the mirror, redirects are refused, and the size and SHA-256 are the ones repak's `oodle_loader` pins. The hash is checked when the file arrives and again each time a reader is given it; a file that no longer matches is replaced.
+- **One exact file.** The address names a commit of the mirror, redirects are refused, and the SHA-256 is the one repak's `oodle_loader` pins; the size is checked too. The hash is checked when the file arrives and again each time a reader is given it; a file that no longer matches is replaced.
 - **Cached** in `Tools/oodle/2.9.10` under the cache folder (`UASSETEDITOR_CACHE_DIR`).
-- **A failure is an answer, not a crash.** Network errors are tried three times. The read then fails with the reason and how to supply a copy, and the failure is repeated for a minute without asking again, because an unpack asks once per entry.
+- **A failure is an answer, not a crash.** Network errors are tried three times. The read then fails with the reason and how to supply a copy, and the failure is repeated for a minute without asking again, because an unpack asks once per entry. Cancelling an unpack ends a waiting download at once, but never a read already sent to the worker, which would cost every other session in it. The app's own opening of a pak cannot be cancelled; there the timeouts (5 s to connect, 30 s per attempt) are the limit.
 - `repak_bind` is unchanged: it loads only the absolute path the host gives its worker and downloads nothing itself.
 - Oodle is still never committed, embedded or shipped.
 

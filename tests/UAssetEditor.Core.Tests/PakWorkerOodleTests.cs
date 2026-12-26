@@ -1,5 +1,6 @@
 using System.Text;
 using UAssetAPI;
+using UAssetEditor.Core.AssetSources;
 using UAssetEditor.Core.AssetSources.PakWorker;
 
 [assembly: AssemblyFixture(typeof(UAssetEditor.Core.Tests.PakWorkerTestHooks))]
@@ -401,6 +402,35 @@ public sealed class PakWorkerOodleTests : IClassFixture<CleanWorkerFolder>, IDis
         await ReadFailureAsync(reader);
 
         Assert.Empty(download.Server.Requests);
+    }
+
+    [Fact]
+    public void Reader_AsTheFrontEndsMakeIt_MayDownload()
+    {
+        using var reader = new PakReaderHandle(_worker, "any.pak", null);
+
+        Assert.Same(OodleDownload.Shared, reader.OodleDownload);
+    }
+
+    [Fact]
+    public async Task Unpack_CancelledWhileOodleDownloads_StopsAndLeavesTheWorkerAlone()
+    {
+        using var cancel = new CancellationTokenSource();
+        using var download = new FakeOodleDownload();
+        download.Server.Answer = _ =>
+        {
+            cancel.Cancel();
+            throw new OperationCanceledException(cancel.Token);
+        };
+        using var pak = new TempPak(OodlePaks.CreateOodleMarked());
+        var before = await StateAsync(_worker);
+        using var reader = new PakReaderHandle(_worker, pak.Path, null, _ => OodleLibrary.NotFound, oodleDownload: download.Download);
+        using var source = new PakAssetSource(reader, pak.Path, null, 0, null, PakVariant.Standard, CancellationToken.None);
+
+        Assert.ThrowsAny<OperationCanceledException>(() => PakUnpacker.Unpack(source, download.ToolsFolder, cancellationToken: cancel.Token));
+
+        Assert.Single(download.Server.Requests);
+        Assert.Equal(before, await StateAsync(_worker));
     }
 
     [Fact]

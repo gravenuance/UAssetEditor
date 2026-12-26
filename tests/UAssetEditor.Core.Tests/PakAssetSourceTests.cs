@@ -96,7 +96,7 @@ public class PakAssetSourceTests
             Assert.True(source.IsLargePak);
             Assert.False(source.TryGetExtractedPath("Content/Foo.uasset", out _));
 
-            using var rented = source.ReadOriginalBytes("Content/Foo.uasset");
+            using var rented = source.ReadOriginalBytes("Content/Foo.uasset", TestContext.Current.CancellationToken);
 
             Assert.Equal(new byte[] { 1, 2, 3 }, rented.ToArray());
             Assert.False(source.TryGetExtractedPath("Content/Foo.uasset", out _)); // reading original bytes doesn't cache/extract
@@ -116,8 +116,8 @@ public class PakAssetSourceTests
         {
             using var source = new PakAssetSource(pakPath, largePakThresholdBytes: 1);
 
-            var first = source.ExtractEntry("Content/Foo.uasset");
-            var second = source.ExtractEntry("Content/Foo.uasset");
+            var first = source.ExtractEntry("Content/Foo.uasset", TestContext.Current.CancellationToken);
+            var second = source.ExtractEntry("Content/Foo.uasset", TestContext.Current.CancellationToken);
 
             Assert.Equal(first, second);
         }

@@ -122,7 +122,7 @@ public sealed class CliPakTests : IDisposable
         Assert.Equal(entries.Keys.Order(StringComparer.Ordinal), written.ListAllEntries().Order(StringComparer.Ordinal));
         foreach (var (entry, bytes) in entries)
         {
-            using var read = written.ReadOriginalBytes(entry);
+            using var read = written.ReadOriginalBytes(entry, TestContext.Current.CancellationToken);
             Assert.Equal(bytes, read.Memory.ToArray());
         }
     }

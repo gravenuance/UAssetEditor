@@ -77,6 +77,17 @@ public sealed class OodleDownloadTests : IDisposable
     }
 
     [Fact]
+    public async Task Get_WhenTheServerNeverAnswers_ReportsATimeoutAndNotACancellation()
+    {
+        _fake.Server.Answer = _ => throw new TaskCanceledException(); // what a timed-out attempt looks like, with the caller's token untouched
+
+        var lookup = await GetAsync();
+
+        Assert.Equal(new OodleLookup(null, DownloadFailure: "the download timed out"), lookup);
+        Assert.Equal(3, _fake.Server.Requests.Count);
+    }
+
+    [Fact]
     public async Task Get_WhenTheConnectionDropsMidBody_TriesAgain()
     {
         _fake.Server.Answer = attempt => attempt == 1

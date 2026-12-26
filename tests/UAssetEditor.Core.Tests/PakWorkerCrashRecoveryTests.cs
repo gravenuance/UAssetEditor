@@ -28,7 +28,7 @@ public class PakWorkerCrashRecoveryTests
         // Environment.FailFast - the real STATUS_STACK_BUFFER_OVERRUN code is a property of
         // the actual native crash, exercised separately in the real-pak repro, not here) is
         // what matters: the test host below is still alive to make this assertion at all.
-        Assert.Throws<PakWorkerCrashedException>(() => source.ReadOriginalBytes("__TEST_CRASH__"));
+        Assert.Throws<PakWorkerCrashedException>(() => source.ReadOriginalBytes("__TEST_CRASH__", TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -42,15 +42,15 @@ public class PakWorkerCrashRecoveryTests
 
         using var source = new PakAssetSource(pak.Path);
 
-        Assert.Throws<PakWorkerCrashedException>(() => source.ReadOriginalBytes("__TEST_CRASH__"));
+        Assert.Throws<PakWorkerCrashedException>(() => source.ReadOriginalBytes("__TEST_CRASH__", TestContext.Current.CancellationToken));
 
         // The crashed call triggered a transparent respawn-and-reopen (see
         // PakReaderHandle.ReadEntryAsync) - a completely different entry, read right after,
         // must work normally without the caller reopening the pak by hand.
-        using var fooBytes = source.ReadOriginalBytes("Foo.uasset");
+        using var fooBytes = source.ReadOriginalBytes("Foo.uasset", TestContext.Current.CancellationToken);
         Assert.Equal("foo-bytes", Encoding.UTF8.GetString(fooBytes.Span));
 
-        using var barBytes = source.ReadOriginalBytes("Bar.uasset");
+        using var barBytes = source.ReadOriginalBytes("Bar.uasset", TestContext.Current.CancellationToken);
         Assert.Equal("bar-bytes", Encoding.UTF8.GetString(barBytes.Span));
     }
 

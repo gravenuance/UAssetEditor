@@ -415,7 +415,7 @@ public sealed partial class MainViewModel : ObservableObject, IDisposable
     private PakVariant DialogPakVariant => GameProfile.For(Game)?.PakVariant ?? _currentPakSource?.Variant ?? PakVariant.Standard;
 
     private static Task<PakAssetSource> OpenPakSourceAsync(string pakPath, PakFormat format, CancellationToken cancellationToken = default) =>
-        Task.Run(() => new PakAssetSource(pakPath, format.CopyAesKey(), variant: format.Variant), cancellationToken);
+        Task.Run(() => new PakAssetSource(pakPath, format.CopyAesKey(), variant: format.Variant, downloadCancellation: cancellationToken), cancellationToken);
 
     /// <summary>What the toolbar asks for right now.</summary>
     private ReloadSettings CurrentSettings => new(DefaultEngineVersion, Game, UsmapPath, PakAesKeyHex);

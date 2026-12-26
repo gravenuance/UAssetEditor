@@ -40,8 +40,16 @@ public sealed class PakAssetSource : IAssetSource, IDisposable
     private readonly Lock _lock = new();
     private bool _disposed;
 
-    public PakAssetSource(string pakPath, byte[]? aesKey = null, long largePakThresholdBytes = LargePakThresholdBytes, string? tempRoot = null, PakVariant variant = PakVariant.Standard)
+    /// <param name="downloadCancellation">Ends only a wait for an Oodle download, which opening a small pak may start (<see cref="PakReaderHandle.ReadEntryAsync"/>).</param>
+    public PakAssetSource(string pakPath, byte[]? aesKey = null, long largePakThresholdBytes = LargePakThresholdBytes, string? tempRoot = null, PakVariant variant = PakVariant.Standard, CancellationToken downloadCancellation = default)
+        : this(new PakReaderHandle(PakWorkerProcess.Shared, pakPath, aesKey, variant), pakPath, aesKey, largePakThresholdBytes, tempRoot, variant, downloadCancellation)
     {
+    }
+
+    /// <summary>Reads through <paramref name="reader"/>, which it owns (a test seam: the public constructor's reader may reach the network).</summary>
+    internal PakAssetSource(PakReaderHandle reader, string pakPath, byte[]? aesKey, long largePakThresholdBytes, string? tempRoot, PakVariant variant, CancellationToken downloadCancellation)
+    {
+        _reader = reader;
         PakPath = pakPath;
         Format = PakFormat.Of(aesKey, variant);
         IsLargePak = new FileInfo(pakPath).Length >= largePakThresholdBytes;
@@ -51,10 +59,9 @@ public sealed class PakAssetSource : IAssetSource, IDisposable
         // Blocking on the async open is safe here: every current caller already constructs
         // a PakAssetSource from inside Task.Run (never the UI thread), and this constructor
         // must stay synchronous - it's part of this class's public surface.
-        _reader = new PakReaderHandle(PakWorkerProcess.Shared, pakPath, aesKey, variant);
         try
         {
-            _reader.OpenAsync().GetAwaiter().GetResult();
+            _reader.OpenAsync(CancellationToken.None).GetAwaiter().GetResult();
 
             MountPoint = _reader.MountPoint;
             Version = _reader.Version;
@@ -64,7 +71,7 @@ public sealed class PakAssetSource : IAssetSource, IDisposable
             if (!IsLargePak)
             {
                 foreach (var entry in _uassetEntries)
-                    ExtractEntry(entry);
+                    ExtractEntry(entry, downloadCancellation);
             }
         }
         catch
@@ -120,14 +127,15 @@ public sealed class PakAssetSource : IAssetSource, IDisposable
     }
 
     /// <summary>Reads an entry's bytes straight from the pak, without caching a temp copy - for the repacker to pass through untouched entries one at a time. Returns a pooled buffer (see <see cref="RentedBuffer"/>) - callers must dispose it once they're done with the bytes.</summary>
-    public RentedBuffer ReadOriginalBytes(string internalPath)
+    /// <param name="downloadCancellation">Ends only a wait for an Oodle download; the read itself always completes (<see cref="PakReaderHandle.ReadEntryAsync"/>).</param>
+    public RentedBuffer ReadOriginalBytes(string internalPath, CancellationToken downloadCancellation = default)
     {
         lock (_lock)
-            return _reader.ReadEntryAsync(internalPath).GetAwaiter().GetResult();
+            return _reader.ReadEntryAsync(internalPath, downloadCancellation: downloadCancellation).GetAwaiter().GetResult();
     }
 
     /// <summary>Extracts (or returns the already-cached temp copy of) one entry. Internal-only escape hatch beyond <see cref="OpenAsset"/>/<see cref="SaveAsset"/> - lets tests simulate "this entry was opened/edited" without needing UAssetAPI-parseable bytes, since this step is pure byte-copying and doesn't parse anything.</summary>
-    internal string ExtractEntry(string internalPath)
+    internal string ExtractEntry(string internalPath, CancellationToken downloadCancellation = default)
     {
         lock (_lock)
         {
@@ -135,7 +143,7 @@ public sealed class PakAssetSource : IAssetSource, IDisposable
                 return cached;
 
             var tempPath = ToTempPath(internalPath);
-            WriteEntry(internalPath, tempPath);
+            WriteEntry(internalPath, tempPath, downloadCancellation);
 
             var baseNoExt = internalPath[..internalPath.LastIndexOf('.', StringComparison.Ordinal)];
             foreach (var companionExt in CompanionExtensions)
@@ -144,7 +152,7 @@ public sealed class PakAssetSource : IAssetSource, IDisposable
                 if (_allEntries.Contains(companionInternal) && !_extractedPaths.ContainsKey(companionInternal))
                 {
                     var companionTemp = ToTempPath(companionInternal);
-                    WriteEntry(companionInternal, companionTemp);
+                    WriteEntry(companionInternal, companionTemp, downloadCancellation);
                     _extractedPaths[companionInternal] = companionTemp;
                 }
             }
@@ -157,10 +165,10 @@ public sealed class PakAssetSource : IAssetSource, IDisposable
     private string ToTempPath(string internalPath) =>
         Path.Combine(TempExtractionDirectory, internalPath.Replace('/', Path.DirectorySeparatorChar));
 
-    private void WriteEntry(string internalPath, string tempPath)
+    private void WriteEntry(string internalPath, string tempPath, CancellationToken downloadCancellation)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(tempPath)!);
-        using var rented = _reader.ReadEntryAsync(internalPath).GetAwaiter().GetResult();
+        using var rented = _reader.ReadEntryAsync(internalPath, downloadCancellation: downloadCancellation).GetAwaiter().GetResult();
         File.WriteAllBytes(tempPath, rented.Span);
     }
 

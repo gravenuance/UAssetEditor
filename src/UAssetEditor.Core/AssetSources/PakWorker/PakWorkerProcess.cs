@@ -16,7 +16,7 @@ namespace UAssetEditor.Core.AssetSources.PakWorker;
 /// <para>
 /// A worker's Oodle DLL is fixed when it starts, because repak_bind keeps the DLL it first loaded for the
 /// process's life. <see cref="Shared"/> is the default worker: it starts with the validated
-/// <c>REPAK_OODLE_DLL</c> or none. A DLL found next to a pak gets a worker of its own,
+/// <c>REPAK_OODLE_DLL</c> or none. A DLL found next to a pak, or downloaded, gets a worker of its own,
 /// <see cref="ForOodleLibrary"/>, so no worker is ever replaced while someone else's session lives in it.
 /// </para>
 /// </summary>
@@ -155,7 +155,7 @@ public sealed partial class PakWorkerProcess : IDisposable
     public bool IsDead { get; private set; }
 
     /// <summary>The worker that holds <paramref name="oodlePath"/> as its Oodle DLL: this one when it was started with that path, else a worker of its own for it (started on first use, kept for the session).</summary>
-    /// <param name="oodlePath">A validated absolute DLL path from <see cref="OodleLibrary"/>.</param>
+    /// <param name="oodlePath">A validated absolute DLL path from <see cref="OodleLibrary"/> or <see cref="OodleDownload"/>.</param>
     public PakWorkerProcess ForOodleLibrary(string oodlePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(oodlePath);
