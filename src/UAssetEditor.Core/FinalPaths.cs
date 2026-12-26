@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text;
 using Microsoft.Win32.SafeHandles;
 
 namespace UAssetEditor.Core;
@@ -154,14 +155,16 @@ public static class FinalPaths
         return FileKey(first) is { } firstKey && firstKey == FileKey(second);
     }
 
-    /// <summary>A name for the file itself, shared by every hard link to it (volume and file id); null when no file is there
-    /// or on a system other than Windows.</summary>
+    /// <summary>A name for the file itself, shared by every hard link to it (volume and file id, or device and inode); null when
+    /// no file is there or on a system other than Windows and Linux.</summary>
     /// <exception cref="PathNotPlaceableException">A file is there but its id cannot be read.</exception>
     public static string? FileKey(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-        if (!OperatingSystem.IsWindows() || !File.Exists(path)) return null;
+        if (!File.Exists(path)) return null;
+        if (OperatingSystem.IsLinux()) return LinuxFileKey(path);
+        if (!OperatingSystem.IsWindows()) return null;
         var info = InformationOf(path);
         return string.Create(CultureInfo.InvariantCulture, $"{info.VolumeSerialNumber:x8}:{info.FileIndexHigh:x8}{info.FileIndexLow:x8}");
     }
@@ -198,6 +201,31 @@ public static class FinalPaths
         var root = Path.TrimEndingDirectorySeparator(Resolve(folder));
         return Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar;
     }
+
+    private const int CurrentFolder = -100; // AT_FDCWD
+    private const uint StatxInode = 0x100;
+    private const int StatxSize = 256;
+    private const int StatxInodeOffset = 32;
+    private const int StatxDeviceMajorOffset = 136;
+    private const int StatxDeviceMinorOffset = 140;
+
+    // statx and not stat: its struct has one layout on every architecture.
+    private static string LinuxFileKey(string path)
+    {
+        var stat = new byte[StatxSize];
+        if (statx(CurrentFolder, Encoding.UTF8.GetBytes(path + '\0'), 0, StatxInode, stat) != 0)
+            throw PathNotPlaceableException.Unplaceable(path, $"its file id cannot be read: {Marshal.GetPInvokeErrorMessage(Marshal.GetLastPInvokeError())}");
+        if ((BitConverter.ToUInt32(stat, 0) & StatxInode) == 0)
+            throw PathNotPlaceableException.Unplaceable(path, "its file system gives no file id");
+
+        var major = BitConverter.ToUInt32(stat, StatxDeviceMajorOffset);
+        var minor = BitConverter.ToUInt32(stat, StatxDeviceMinorOffset);
+        return string.Create(CultureInfo.InvariantCulture, $"{major:x8}{minor:x8}:{BitConverter.ToUInt64(stat, StatxInodeOffset):x16}");
+    }
+
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("libc", SetLastError = true)]
+    private static extern int statx(int folder, byte[] path, int flags, uint mask, [Out] byte[] stat);
 
     private static ByHandleFileInformation InformationOf(string path)
     {
